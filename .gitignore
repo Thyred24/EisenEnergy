@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+.env
+.env.local
+.env.*.local
+# Yerel veri deposu (siparişler, projeler, kayıtlar) — asla depoya eklemeyin
+.data
+*.tsbuildinfo
+.DS_Store
+preview/dist

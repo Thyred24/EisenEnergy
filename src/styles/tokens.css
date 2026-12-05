@@ -1,0 +1,70 @@
+/* ─────────────────────────────────────────────────────────────
+   Eisen Energy — tasarım belirteçleri
+   Renk dili eisenenergy.com ile uyumludur: antrasit zemin, adaçayı yeşili
+   enerji vurgusu ve logodaki fırçalanmış metal tonları.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --bg: #121417;
+  --bg-2: #16181b;
+  --bg-3: #1b1e23;
+  --surface: rgba(24, 27, 32, 0.82);
+  --surface-solid: #1a1d22;
+  --surface-raised: #20242a;
+  --line: rgba(126, 196, 155, 0.16);
+  --line-soft: rgba(228, 231, 235, 0.08);
+  --line-strong: rgba(126, 196, 155, 0.42);
+
+  --text: #e4e7eb;
+  --text-strong: #f3f5f8;
+  --text-dim: #a2abb5;
+  --text-mute: #828c97;
+
+  --green: #7ec49b;
+  --green-bright: #6fcf97;
+  --green-soft: #8fb89f;
+  --green-deep: #2f5a42;
+  --green-ink: #0c1d14;
+  --green-wash: rgba(126, 196, 155, 0.08);
+
+  --silver-1: #f3f5f8;
+  --silver-2: #c9cfd6;
+  --silver-3: #8e98a3;
+
+  --amber: #e2b35f;
+  --amber-wash: rgba(226, 179, 95, 0.1);
+  --red: #ec8a83;
+  --red-wash: rgba(236, 138, 131, 0.1);
+  --blue: #7fb6e6;
+
+  /* Açık yüzeyler */
+  --paper: #eef1ef;
+  --paper-2: #f7f8f7;
+  --paper-line: #d8dfdb;
+  --ink: #16181b;
+  --ink-dim: #4a535c;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 26px;
+
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --glow: 0 0 0 1px rgba(126, 196, 155, 0.35), 0 10px 40px rgba(111, 207, 151, 0.18);
+
+  --font-sora: "Sora Variable";
+  --font-plex: "IBM Plex Sans";
+  --font-plex-mono: "IBM Plex Mono";
+  --font-display: var(--font-sora), "Segoe UI", system-ui, sans-serif;
+  --font-body: var(--font-plex), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --container: 1240px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --header-h: 72px;
+
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  color-scheme: dark;
+}
