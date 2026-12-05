@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getDeps, requireAdminApi } from "@/lib/server";
+import { getDeps, requireAdminApi, withErrors } from "@/lib/server";
 import { audit, ordersCsv, projectsCsv } from "@/lib/services/admin";
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const { session, error } = await requireAdminApi(req);
   if (error) return error;
   const type = req.nextUrl.searchParams.get("type");
@@ -20,3 +20,5 @@ export async function GET(req: NextRequest) {
     },
   });
 }
+
+export const GET = withErrors(handleGET);

@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { readPublicJson } from "@/lib/server";
+import { readPublicJson, withErrors } from "@/lib/server";
 import { interpretText } from "@/lib/ai/claude";
 import { sanitizeProjectInput, str } from "@/lib/validation";
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const { body, error } = await readPublicJson(req, "interpret", 10);
   if (error) return error;
   const text = str(body.text, 4000);
@@ -15,3 +15,5 @@ export async function POST(req: NextRequest) {
   for (const k of Object.keys(r.patch)) patch[k] = (clean as unknown as Record<string, unknown>)[k];
   return NextResponse.json({ mode: r.mode, patch, found: r.found });
 }
+
+export const POST = withErrors(handlePOST);

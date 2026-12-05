@@ -1,6 +1,6 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
-import { getStore } from "./store/server";
+import { getStore, StoreUnavailableError } from "./store/server";
 import { smtpMailer, emailMode } from "./email/smtp";
 import { promotionsEnabled } from "./services/promotions";
 import { promotions } from "@/content/promotions";
@@ -64,5 +64,27 @@ export function integrationStatus(): IntegrationStatus {
     sessionSecret: Boolean(process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32),
     notifyProjects: list(process.env.NOTIFY_PROJECTS_TO),
     notifyOrders: list(process.env.NOTIFY_ORDERS_TO),
+  };
+}
+
+/**
+ * Tüm route handler'lar için ortak hata yakalayıcı: istemci asla boş bir 500
+ * almaz. Kalıcı veri deposu yoksa 503 ve ne yapılması gerektiğini anlatan mesaj döner.
+ */
+export function withErrors<A extends unknown[]>(handler: (...args: A) => Promise<Response>) {
+  return async (...args: A): Promise<Response> => {
+    try {
+      return await handler(...args);
+    } catch (e) {
+      if (e instanceof StoreUnavailableError) {
+        console.error("[store] Kalıcı veri deposu yapılandırılmadı (KV_REST_API_URL / KV_REST_API_TOKEN). İstek kaydedilemedi.");
+        return NextResponse.json(
+          { error: "Talebiniz şu anda kaydedilemiyor: sitenin veri deposu henüz yapılandırılmadı. Lütfen daha sonra tekrar deneyin veya info@eisenenergy.com adresine yazın." },
+          { status: 503 },
+        );
+      }
+      console.error("[api] Beklenmeyen hata:", e);
+      return NextResponse.json({ error: "Sunucuda beklenmeyen bir hata oluştu. Lütfen biraz sonra tekrar deneyin." }, { status: 500 });
+    }
   };
 }

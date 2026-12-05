@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticate } from "@/lib/auth/users";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, getSessionSecret, signSession } from "@/lib/auth/session";
-import { clientIp, getDeps } from "@/lib/server";
+import { clientIp, getDeps, withErrors } from "@/lib/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { audit } from "@/lib/services/admin";
 import { str } from "@/lib/validation";
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const ip = clientIp(req);
   const rl = rateLimit(`login:${ip}`, 5, 15 * 60_000);
   if (!rl.ok) return NextResponse.json({ error: "Çok fazla deneme. Lütfen 15 dakika sonra tekrar deneyin." }, { status: 429 });
@@ -28,3 +28,5 @@ export async function POST(req: NextRequest) {
   });
   return res;
 }
+
+export const POST = withErrors(handlePOST);

@@ -90,7 +90,7 @@ export function IntegrationPanel({ s }: { s: IntegrationStatus }) {
       <Row label="Ödeme sağlayıcısı" ok={s.payment === "live"} warn={s.payment === "test"} text={s.payment === "live" ? "Canlı" : s.payment === "test" ? "Test modu" : "Eksik adaptör"} />
       <Row label="Promosyon kodları" ok={s.promotions} warn text={s.promotions ? "Onaylı kural var" : "Tanımlı kural yok"} />
       <Row label="Yapay zekâ yorumlama" ok={s.ai} warn text={s.ai ? "Etkin" : "Kural tabanlı"} />
-      <Row label="Veri deposu" ok={s.storage !== "file" && s.storage !== "memory"} warn text={s.storage === "file" ? "Yerel JSON" : s.storage === "memory" ? "Bellek (önizleme)" : s.storage} />
+      <Row label="Veri deposu" ok={s.storage === "redis"} warn={s.storage !== "unavailable"} text={s.storage === "redis" ? "Upstash Redis (kalıcı)" : s.storage === "file" ? "Yerel JSON (yalnızca tek sunucu)" : s.storage === "memory" ? "Bellek (önizleme)" : "Yapılandırılmadı — kayıt alınamaz"} />
       <Row label="Yönetici kullanıcıları" ok={s.adminUsers} warn text={s.adminUsers ? "Tanımlı" : "Geliştirici hesabı"} />
       <Row label="Oturum anahtarı" ok={s.sessionSecret} warn text={s.sessionSecret ? "Tanımlı" : "Geliştirme anahtarı"} />
       <p className="muted" style={{ fontSize: ".8rem", marginTop: 12 }}>Eksik ayarlar için proje kökündeki <code>.env.example</code> dosyasına bakın.</p>

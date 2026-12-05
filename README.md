@@ -73,7 +73,7 @@ Yazı tipleri (Sora, IBM Plex Sans/Mono) npm paketleriyle projeye gömülüdür;
 | **E-posta (SMTP)** | Yapılandırılmadıkça gönderilmez. Kayıt yine saklanır; panelde "SMTP yapılandırılmamış" uyarısı çıkar. `EMAIL_TEST_MODE=1` ile iletiler gönderilmeden `.data/outbox` klasörüne yazılır. | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `NOTIFY_PROJECTS_TO`, `NOTIFY_ORDERS_TO` |
 | **Promosyon kodları** | Altyapı hazır, onaylı kural yok. Ödeme sayfasındaki alan "henüz etkin değil" olarak görünür; hiçbir kod kabul edilmez. | Kurallar `src/content/promotions.ts` dosyasına eklenir |
 | **Yapay zekâ** | Anahtar yoksa kural tabanlı yorumlayıcı çalışır (arayüzde belirtilir). | `ANTHROPIC_API_KEY` (isteğe bağlı `ANTHROPIC_MODEL`) |
-| **Veritabanı** | Yerel JSON dosyaları (`.data/`). Geliştirme ve tek sunucu içindir; Vercel gibi sunucusuz ortamlarda kalıcı değildir. | `src/lib/store/types.ts` içindeki `Store` arayüzü bir veritabanıyla (ör. PostgreSQL) uygulanıp `src/lib/store/server.ts` içinde bağlanmalı. |
+| **Veritabanı** | Upstash Redis adaptörü hazır (`src/lib/store/redis.ts`). Redis tanımlı değilse yerelde `.data/` JSON dosyaları kullanılır. Vercel'de Redis yoksa kayıtlar alınmaz ve kullanıcıya açık mesaj gösterilir. | `KV_REST_API_URL`, `KV_REST_API_TOKEN` (Vercel → Storage → Upstash for Redis) |
 | **Yönetici hesapları** | Geliştirmede geçici hesap kullanılır. | `ADMIN_USERS`, `SESSION_SECRET` |
 | **Hız sınırı** | Bellek içi (tek sunucu). | Çok sunucuda Redis/Upstash gibi paylaşımlı bir depo |
 
@@ -85,6 +85,21 @@ Yazı tipleri (Sora, IBM Plex Sans/Mono) npm paketleriyle projeye gömülüdür;
 - Bilgi merkezi makaleleri genel teknik bilgidir ve "taslak" olarak işaretlidir.
 - Yasal sayfalar yalnızca bölüm şablonudur ve "yayıma hazır değil" uyarısı taşır.
 - Logo, sağlanan görsellerden koyu zemin için şeffaflaştırılarak üretilmiştir (`public/brand`).
+
+## Vercel'e yayınlama
+
+1. Vercel → proje → **Storage** → **Upstash for Redis** (Marketplace) ekleyin ve projeye bağlayın. `KV_REST_API_URL` ve `KV_REST_API_TOKEN` otomatik tanımlanır.
+2. **Settings → Environment Variables** bölümüne ekleyin:
+   - `SESSION_SECRET` (en az 32 karakter)
+   - `ADMIN_USERS` (`npm run admin:hash` ile üretilen özetle)
+   - `SITE_URL` (ör. `https://eisenenergy.vercel.app`)
+   - E-posta için `SMTP_*`, `MAIL_FROM` ve `NOTIFY_*`
+3. Değişkenleri ekledikten sonra yeniden dağıtın (**Redeploy**). Ortam değişkenleri yalnızca yeni dağıtımda devreye girer.
+4. `/yonetim/ayarlar` sayfasında "Veri deposu: Upstash Redis (kalıcı)" yazdığını kontrol edin.
+
+Neden gerekli: Vercel'de uygulama sunucusuz çalışır ve dosya sistemi salt okunurdur. `.data/` klasörüne yazılamaz, yazılabilen `/tmp` ise geçicidir ve sunucu örnekleri arasında paylaşılmaz.
+
+Bilinen sınır: Hız sınırlayıcı bellek içidir ve her sunucu örneğinde ayrı sayar. Daha sıkı koruma için Redis tabanlı bir sınırlayıcıya geçilebilir.
 
 ## Bu sürümde yapılan değişiklikler
 
