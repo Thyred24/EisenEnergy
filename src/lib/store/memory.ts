@@ -4,7 +4,7 @@ import type { Collections, CollectionName, Store } from "./types";
 export class MemoryStore implements Store {
   readonly kind = "memory";
   private data: { [K in CollectionName]: Collections[K][] } = {
-    projects: [], orders: [], messages: [], productOverrides: [], emailLog: [], audit: [],
+    projects: [], orders: [], messages: [], productOverrides: [], emailLog: [], audit: [], verifications: [],
   };
   constructor(private onChange?: () => void) {}
   load(snapshot: Partial<{ [K in CollectionName]: Collections[K][] }>) {

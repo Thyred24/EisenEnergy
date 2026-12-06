@@ -1,6 +1,9 @@
 /** Bağımlılıksız, sunucu ve istemcide ortak kullanılan doğrulama yardımcıları. */
 import type { ProjectInput, LoadItem, UseCase, Environment, VoltageChoice, ChargeSource } from "./sizing/types";
 import { emptyInput } from "./sizing/common";
+import { forms as formsDict } from "@/i18n/dict/corporate";
+
+type FormMsgs = (typeof formsDict)["tr"];
 
 export type FieldErrors = Record<string, string>;
 
@@ -74,7 +77,7 @@ export interface ContactPayload {
   name: string; company: string; email: string; phone: string; city: string; message: string; consent: boolean;
 }
 
-export function validateContact(raw: unknown, opts: { requirePhone?: boolean; requireMessage?: boolean } = {}) {
+export function validateContact(raw: unknown, opts: { requirePhone?: boolean; requireMessage?: boolean } = {}, f: FormMsgs = formsDict.tr) {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const data: ContactPayload = {
     name: str(r.name, 120),
@@ -86,11 +89,11 @@ export function validateContact(raw: unknown, opts: { requirePhone?: boolean; re
     consent: r.consent === true,
   };
   const errors: FieldErrors = {};
-  if (data.name.length < 2) errors.name = "Ad soyad giriniz.";
-  if (!isEmail(data.email)) errors.email = "Geçerli bir e-posta adresi giriniz.";
-  if (opts.requirePhone && !isPhone(data.phone)) errors.phone = "Geçerli bir telefon numarası giriniz.";
-  else if (data.phone && !isPhone(data.phone)) errors.phone = "Telefon numarası geçersiz görünüyor.";
-  if (opts.requireMessage && data.message.length < 10) errors.message = "Mesajınız en az 10 karakter olmalı.";
-  if (!data.consent) errors.consent = "Devam etmek için aydınlatma metnini onaylamanız gerekir.";
+  if (data.name.length < 2) errors.name = f.name;
+  if (!isEmail(data.email)) errors.email = f.email;
+  if (opts.requirePhone && !isPhone(data.phone)) errors.phone = f.phone;
+  else if (data.phone && !isPhone(data.phone)) errors.phone = f.phoneInvalid;
+  if (opts.requireMessage && data.message.length < 10) errors.message = f.message;
+  if (!data.consent) errors.consent = f.consent;
   return { data, errors, ok: Object.keys(errors).length === 0 };
 }

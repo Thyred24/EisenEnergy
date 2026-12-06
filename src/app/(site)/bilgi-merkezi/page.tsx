@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
+import { localizedMetadata } from "@/i18n/seo";
 import { KnowledgeView } from "@/features/corporate/CorporateViews";
 
-export const metadata: Metadata = { title: "Bilgi Merkezi", description: "Batarya teknolojisi üzerine teknik rehberler ve uygulama notları." };
+export const generateMetadata = (): Promise<Metadata> => localizedMetadata({ key: "knowledge" });
 export default function Page() { return <KnowledgeView />; }

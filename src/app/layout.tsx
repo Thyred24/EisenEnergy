@@ -14,6 +14,9 @@ import "@fontsource/ibm-plex-mono/latin-ext-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-ext-500.css";
 import { siteConfig } from "@/lib/config";
+import { getI18n } from "@/i18n/server";
+import { I18nProvider } from "@/i18n/client";
+import { localizedMetadata } from "@/i18n/seo";
 import "@/styles/tokens.css";
 import "@/styles/base.css";
 import "@/styles/components.css";
@@ -24,20 +27,26 @@ import "@/styles/admin.css";
 
 const siteUrl = process.env.SITE_URL || "http://localhost:3000";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: { default: `${siteConfig.name} | ${siteConfig.tagline}`, template: `%s | ${siteConfig.name}` },
-  description: siteConfig.description,
-  openGraph: { type: "website", locale: "tr_TR", siteName: siteConfig.name, images: [{ url: "/brand/og-image.jpg", width: 1200, height: 630, alt: "Eisen Energy" }] },
-  twitter: { card: "summary_large_image" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { m } = await getI18n();
+  return {
+    ...(await localizedMetadata()),
+    metadataBase: new URL(siteUrl),
+    title: { default: m.meta.siteTitle, template: `%s | ${siteConfig.name}` },
+    twitter: { card: "summary_large_image" },
+  };
+}
 
 export const viewport: Viewport = { themeColor: "#121417", colorScheme: "dark" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/** Dil, middleware'in ilettiği başlıktan gelir: <html lang> ve tüm arayüz metinleri buna göre */
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { locale, m } = await getI18n();
   return (
-    <html lang="tr">
-      <body>{children}</body>
+    <html lang={locale}>
+      <body>
+        <I18nProvider locale={locale} messages={m}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

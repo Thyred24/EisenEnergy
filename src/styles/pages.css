@@ -16,12 +16,47 @@
 .hero-load > *:nth-child(2) { animation-delay: .08s; } .hero-load > *:nth-child(3) { animation-delay: .16s; }
 .hero-load > *:nth-child(4) { animation-delay: .24s; } .hero-load > *:nth-child(5) { animation-delay: .32s; }
 @keyframes heroIn { from { opacity: 0; transform: translateY(16px); } }
+/*
+ * Hero dar alan düzeni — ekran genişliğine değil, hero'nun KENDİ genişliğine bağlı
+ * (container query). İki sütuna yer kalmadığında içerik alt alta dizilir, animasyonlu
+ * görsel tamamen kaldırılır (display:none → animasyonlar çalışmaz) ve yerine sabit,
+ * hareketsiz bir arka plan gösterilir. JS gözlemcisi (data-stacked) yakınlaştırma gibi
+ * diğer dikey yerleşim durumlarını da aynı sabit duruma geçirir.
+ */
+.hero-shell { position: relative; container-type: inline-size; container-name: hero; }
+.hero-static {
+  display: none; position: absolute; inset: -40px -16px; z-index: 0; pointer-events: none; border-radius: var(--radius-xl);
+  background:
+    radial-gradient(60% 55% at 85% 20%, rgba(111, 207, 151, 0.16), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='240' viewBox='0 0 360 240' fill='none' stroke='%237ec49b' stroke-opacity='.22' stroke-width='1.2'%3E%3Cpath d='M0 40h90l20 20h80M0 120h40l20-20h110l20 20h170M60 240v-50l20-20h120M200 0v30l20 20h140M260 240v-40l20-20h80'/%3E%3Cg fill='%237ec49b' fill-opacity='.45' stroke='none'%3E%3Ccircle cx='190' cy='60' r='2.5'/%3E%3Ccircle cx='170' cy='100' r='2.5'/%3E%3Ccircle cx='200' cy='170' r='2.5'/%3E%3Ccircle cx='220' cy='50' r='2.5'/%3E%3Ccircle cx='280' cy='180' r='2.5'/%3E%3C/g%3E%3C/svg%3E") right top / 360px 240px no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
+}
+.hero-grid, .hero-copy { position: relative; z-index: 1; }
+.hero-copy .display { overflow-wrap: break-word; }
+
+@container hero (max-width: 860px) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .hero-visual { display: none; }
+  .hero-static { display: block; }
+  .hero-copy .display { font-size: clamp(2.2rem, 9cqi, 3.4rem); }
+}
+.hero[data-stacked="true"] .hero-grid { grid-template-columns: minmax(0, 1fr); }
+.hero[data-stacked="true"] .hero-visual { display: none; }
+.hero[data-stacked="true"] .hero-static { display: block; }
+
 @media (max-width: 960px) {
-  .hero { min-height: 0; padding-top: calc(var(--header-h) + 24px); }
-  .hero-copy .display { font-size: clamp(2.3rem, 8.5vw, 3.4rem); }
-  .hero-grid { grid-template-columns: 1fr; }
-  .hero-visual { justify-self: center; max-width: min(480px, 100%); order: -1; margin-bottom: -12px; }
+  .hero { min-height: 0; padding-top: calc(var(--header-h) + 28px); }
   .hero-scroll { display: none; }
+}
+
+/* Hareketi azalt: görsel kalır ama tamamlanmış, hareketsiz bir durum gösterir */
+@media (prefers-reduced-motion: reduce) {
+  .hv-cell { opacity: 1; }
+  .hv-level { transform: scaleX(0.78); }
+  .hv-glow { opacity: .6; }
+  .hv-pulse, .hv-ring { display: none; }
+  .hv-flow { stroke-dasharray: none; }
 }
 
 /* Hero görseli animasyonları */
@@ -273,3 +308,8 @@
 .promo-row .input { height: 42px; text-transform: uppercase; }
 .promo-row .btn { height: 42px; }
 .promo-applied { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line-strong); background: var(--green-wash); font-size: .88rem; }
+
+/* ── E-posta doğrulama kodu ── */
+.verify-panel { max-width: 720px; }
+.verify-form { display: grid; gap: 16px; }
+.verify-input { max-width: 240px; font-size: 1.5rem; letter-spacing: .5em; text-align: center; padding-left: .5em; height: 56px; }

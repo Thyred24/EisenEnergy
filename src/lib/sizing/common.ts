@@ -1,6 +1,7 @@
 /** İstemci ve sunucuda ortak, hassas olmayan boyutlandırma yardımcıları */
 import { sizingAssumptions as A } from "./assumptions";
 import type { ProjectInput, UseCase } from "./types";
+import { intlLocale, type Locale } from "@/i18n/config";
 
 export const useCaseLabels: Record<UseCase, string> = {
   ess: "Enerji depolama / yedek güç",
@@ -58,13 +59,15 @@ export function emptyInput(): ProjectInput {
 export const pos = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
 export const num = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n);
 
-export function fmtW(w: number) {
-  if (w >= 1000) return `${(w / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kW`;
-  return `${Math.round(w).toLocaleString("tr-TR")} W`;
+export function fmtW(w: number, locale: Locale = "tr") {
+  const l = intlLocale[locale];
+  if (w >= 1000) return `${(w / 1000).toLocaleString(l, { maximumFractionDigits: 1 })} kW`;
+  return `${Math.round(w).toLocaleString(l)} W`;
 }
-export function fmtWh(wh: number) {
-  if (wh >= 1000) return `${(Math.ceil(wh / 100) / 10).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kWh`;
-  return `${(Math.ceil(wh / 10) * 10).toLocaleString("tr-TR")} Wh`;
+export function fmtWh(wh: number, locale: Locale = "tr") {
+  const l = intlLocale[locale];
+  if (wh >= 1000) return `${(Math.ceil(wh / 100) / 10).toLocaleString(l, { maximumFractionDigits: 1 })} kWh`;
+  return `${(Math.ceil(wh / 10) * 10).toLocaleString(l)} Wh`;
 }
 
 export interface LoadSummary {

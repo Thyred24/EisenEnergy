@@ -6,7 +6,7 @@ import { previewPromo } from "@/lib/services/orders";
 async function handlePOST(req: NextRequest) {
   const { body, error } = await readPublicJson(req, "promo", 10, 10 * 60_000);
   if (error) return error;
-  const r = await previewPromo(getDeps(), body);
+  const r = await previewPromo(getDeps(req), body);
   return r.ok ? NextResponse.json(r.data) : NextResponse.json({ error: r.error }, { status: r.status });
 }
 

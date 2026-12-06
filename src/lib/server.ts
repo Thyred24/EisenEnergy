@@ -8,10 +8,32 @@ import { getPaymentProvider } from "./payments";
 import { rateLimit } from "./rate-limit";
 import type { ServiceDeps, IntegrationStatus } from "./services/deps";
 import { getAdmin } from "./auth/server";
+import { localeFromRequest } from "@/i18n/server";
+import { serverMessages } from "@/i18n/server-messages";
+import type { Locale } from "@/i18n/config";
 
 const list = (v: string | undefined) => (v || "").split(",").map((s) => s.trim()).filter(Boolean);
 
-export function getDeps(): ServiceDeps {
+/**
+ * Doğrulama kodu özetleri için sunucu sırrı. VERIFICATION_SECRET (≥ 32 karakter) önerilir;
+ * yoksa SESSION_SECRET kullanılır. Yayında ikisi de yoksa null → doğrulama kapalı.
+ * Yerel geliştirmede süreç başına rastgele sır üretilir (sunucu yeniden başlarsa kodlar geçersizleşir).
+ */
+let devSecret: string | null = null;
+function verificationSecret(): string | null {
+  const s = process.env.VERIFICATION_SECRET || process.env.SESSION_SECRET;
+  if (s && s.length >= 32) return s;
+  if (process.env.NODE_ENV === "production") return null;
+  if (!devSecret) {
+    const b = new Uint8Array(32);
+    globalThis.crypto.getRandomValues(b);
+    devSecret = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  }
+  return devSecret;
+}
+
+/** İsteğe bağlı bağımlılıklar; `req` verilirse yanıt dili istekten belirlenir */
+export function getDeps(req?: NextRequest, locale?: Locale): ServiceDeps {
   return {
     store: getStore(),
     mailer: smtpMailer,
@@ -19,6 +41,8 @@ export function getDeps(): ServiceDeps {
     siteUrl: (process.env.SITE_URL || "http://localhost:3000").replace(/\/$/, ""),
     notify: { projects: list(process.env.NOTIFY_PROJECTS_TO), orders: list(process.env.NOTIFY_ORDERS_TO) },
     promotions,
+    locale: locale ?? (req ? localeFromRequest(req) : "tr"),
+    verificationSecret: verificationSecret(),
   };
 }
 
@@ -28,12 +52,13 @@ export function clientIp(req: NextRequest) {
 
 /** Herkese açık form uç noktaları için ortak koruma: boyut, hız sınırı, bal küpü alanı */
 export async function readPublicJson(req: NextRequest, bucket: string, limit = 8, windowMs = 60_000) {
+  const f = serverMessages(localeFromRequest(req)).forms;
   const rl = rateLimit(`${bucket}:${clientIp(req)}`, limit, windowMs);
-  if (!rl.ok) return { error: NextResponse.json({ error: "Çok fazla istek gönderildi. Lütfen biraz sonra tekrar deneyin." }, { status: 429, headers: { "Retry-After": String(rl.retryAfter) } }) };
+  if (!rl.ok) return { error: NextResponse.json({ error: f.tooMany }, { status: 429, headers: { "Retry-After": String(rl.retryAfter) } }) };
   const len = Number(req.headers.get("content-length") || 0);
-  if (len > 64_000) return { error: NextResponse.json({ error: "İstek çok büyük." }, { status: 413 }) };
+  if (len > 64_000) return { error: NextResponse.json({ error: f.tooLarge }, { status: 413 }) };
   let body: Record<string, unknown>;
-  try { body = (await req.json()) as Record<string, unknown>; } catch { return { error: NextResponse.json({ error: "Geçersiz istek." }, { status: 400 }) }; }
+  try { body = (await req.json()) as Record<string, unknown>; } catch { return { error: NextResponse.json({ error: f.invalid }, { status: 400 }) }; }
   // Bal küpü: botların doldurduğu gizli alan
   if (typeof body.website === "string" && body.website.trim() !== "") return { error: NextResponse.json({ ok: true }) };
   return { body };
@@ -55,6 +80,7 @@ export function integrationStatus(): IntegrationStatus {
   const payment = getPaymentProvider();
   return {
     email: emailMode(),
+    verification: Boolean(verificationSecret()),
     promotions: promotionsEnabled(promotions),
     payment: payment.mode,
     paymentLabel: payment.label,
@@ -73,18 +99,17 @@ export function integrationStatus(): IntegrationStatus {
  */
 export function withErrors<A extends unknown[]>(handler: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
+    const req = args[0] as NextRequest | undefined;
+    const f = serverMessages(req && "headers" in req ? localeFromRequest(req) : "tr").forms;
     try {
       return await handler(...args);
     } catch (e) {
       if (e instanceof StoreUnavailableError) {
         console.error("[store] Kalıcı veri deposu yapılandırılmadı (KV_REST_API_URL / KV_REST_API_TOKEN). İstek kaydedilemedi.");
-        return NextResponse.json(
-          { error: "Talebiniz şu anda kaydedilemiyor: sitenin veri deposu henüz yapılandırılmadı. Lütfen daha sonra tekrar deneyin veya info@eisenenergy.com adresine yazın." },
-          { status: 503 },
-        );
+        return NextResponse.json({ error: f.storeUnavailable }, { status: 503 });
       }
       console.error("[api] Beklenmeyen hata:", e);
-      return NextResponse.json({ error: "Sunucuda beklenmeyen bir hata oluştu. Lütfen biraz sonra tekrar deneyin." }, { status: 500 });
+      return NextResponse.json({ error: f.serverError }, { status: 500 });
     }
   };
 }

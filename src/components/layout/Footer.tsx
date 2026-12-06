@@ -1,53 +1,58 @@
-import Link from "next/link";
+"use client";
+import { Link, useI18n } from "@/i18n/client";
 import { siteConfig } from "@/lib/config";
-import { solutions } from "@/content/solutions";
-import { legalPages } from "@/content/legal";
+import { getSolutions } from "@/content/solutions";
+import { getLegalPages } from "@/content/legal";
 import { hasTrustContent } from "@/content/certificates";
+import { LanguageSwitcher } from "../LanguageSwitcher";
 
 export function Footer() {
+  const { m, fmt, locale } = useI18n();
   const year = new Date().getFullYear();
+  const f = m.footer;
   return (
     <footer className="footer">
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
             <img src="/brand/eisen-lockup.webp" alt="Eisen Energy" width={210} height={176} />
-            <p>{siteConfig.tagline}. Enerji depolama, mikromobilite, savunma ve endüstriyel uygulamalar için lityum batarya çözümleri.</p>
+            <p><span lang="en">{siteConfig.tagline}</span>. {f.blurb}</p>
             <p style={{ marginTop: 16 }}><a href={`mailto:${siteConfig.email}`} className="link-arrow">{siteConfig.email}</a></p>
+            <div style={{ marginTop: 18 }}><LanguageSwitcher variant="inline" /></div>
           </div>
           <div>
-            <h3>Çözümler</h3>
-            <ul>{solutions.map((s) => <li key={s.slug}><Link href={`/cozumler/${s.slug}`}>{s.name}</Link></li>)}</ul>
+            <h3>{f.solutions}</h3>
+            <ul>{getSolutions(locale).map((s) => <li key={s.slug}><Link href={`/cozumler/${s.slug}`}>{s.name}</Link></li>)}</ul>
           </div>
           <div>
-            <h3>Ürün & Proje</h3>
+            <h3>{f.productProject}</h3>
             <ul>
-              <li><Link href="/urunler">Ürün kataloğu</Link></li>
-              <li><Link href="/proje-olustur">Proje oluşturucu</Link></li>
-              <li><Link href="/sepet">Sepet</Link></li>
-              <li><Link href="/siparis-takip">Sipariş takip</Link></li>
-              <li><Link href="/proje-takip">Proje takip</Link></li>
+              <li><Link href="/urunler">{f.catalog}</Link></li>
+              <li><Link href="/proje-olustur">{f.builder}</Link></li>
+              <li><Link href="/sepet">{f.cart}</Link></li>
+              <li><Link href="/siparis-takip">{f.orderTrack}</Link></li>
+              <li><Link href="/proje-takip">{f.projectTrack}</Link></li>
             </ul>
           </div>
           <div>
-            <h3>Kurumsal</h3>
+            <h3>{f.corporate}</h3>
             <ul>
-              <li><Link href="/hakkimizda">Hakkımızda</Link></li>
-              <li><Link href="/uretim-ve-kalite">Üretim ve kalite</Link></li>
-              {hasTrustContent && <li><Link href="/sertifikalar">Sertifikalar</Link></li>}
-              <li><Link href="/bilgi-merkezi">Bilgi merkezi</Link></li>
-              <li><Link href="/sss">SSS</Link></li>
-              <li><Link href="/iletisim">İletişim</Link></li>
+              <li><Link href="/hakkimizda">{f.about}</Link></li>
+              <li><Link href="/uretim-ve-kalite">{f.quality}</Link></li>
+              {hasTrustContent && <li><Link href="/sertifikalar">{f.certs}</Link></li>}
+              <li><Link href="/bilgi-merkezi">{f.knowledge}</Link></li>
+              <li><Link href="/sss">{f.faq}</Link></li>
+              <li><Link href="/iletisim">{f.contact}</Link></li>
             </ul>
           </div>
           <div>
-            <h3>Yasal</h3>
-            <ul>{legalPages.map((l) => <li key={l.slug}><Link href={`/yasal/${l.slug}`}>{l.title.replace(" ve Ön Bilgilendirme", "")}</Link></li>)}</ul>
+            <h3>{f.legal}</h3>
+            <ul>{getLegalPages(locale).map((l) => <li key={l.slug}><Link href={`/yasal/${l.slug}`}>{l.title}</Link></li>)}</ul>
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {year} {siteConfig.name}. Tüm hakları saklıdır.</span>
-          <span>Ürün bilgileri ve fiyatlar örnek içeriktir; yayından önce güncellenecektir.</span>
+          <span>{fmt(f.rights, { year, name: siteConfig.name })}</span>
+          <span>{f.sampleNote}</span>
         </div>
       </div>
     </footer>

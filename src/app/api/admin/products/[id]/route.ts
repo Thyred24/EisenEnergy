@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { localeFromRequest } from "@/i18n/server";
+import { serverMessages } from "@/i18n/server-messages";
 import { getDeps, requireAdminApi, withErrors } from "@/lib/server";
 import { updateProductOverride } from "@/lib/services/admin";
 
@@ -9,7 +11,7 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
   const r = await updateProductOverride(getDeps().store, session, id, body);
-  return r ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Ürün bulunamadı" }, { status: 404 });
+  return r ? NextResponse.json({ ok: true }) : NextResponse.json({ error: serverMessages(localeFromRequest(req)).api.notFound }, { status: 404 });
 }
 
 export const PATCH = withErrors(handlePATCH);

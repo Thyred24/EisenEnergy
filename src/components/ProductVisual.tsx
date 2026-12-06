@@ -1,5 +1,7 @@
+"use client";
 import { useId, type ReactNode } from "react";
 import type { ProductVisualKind } from "@/content/products";
+import { useI18n } from "@/i18n/client";
 
 /**
  * Temsili ürün görselleri (SVG). Gerçek ürün fotoğrafları sağlandığında
@@ -17,6 +19,7 @@ function box(x: number, y: number, w: number, h: number, d = 1) {
 }
 
 export function ProductVisual({ kind, accent = "green", cells = 12, title }: { kind: ProductVisualKind; accent?: "green" | "silver" | "amber"; cells?: number; title?: string }) {
+  const { m, fmt } = useI18n();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const id = (n: string) => `${n}-${uid}`;
   const acc = accent === "amber" ? "#e2b35f" : accent === "silver" ? "#c9cfd6" : "#7ec49b";
@@ -181,7 +184,7 @@ export function ProductVisual({ kind, accent = "green", cells = 12, title }: { k
   }
 
   return (
-    <svg viewBox="0 0 320 240" role="img" aria-label={title ? `${title} — temsili görsel` : "Temsili ürün görseli"}>
+    <svg viewBox="0 0 320 240" role="img" aria-label={title ? fmt(m.shop.visualAltNamed, { name: title }) : m.shop.visualAlt}>
       {defs}
       {body}
     </svg>

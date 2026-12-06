@@ -1,13 +1,20 @@
 import { orderStatuses, paymentStatuses, projectStatuses, type OrderRecord, type ProjectRecord, type Store } from "../store/types";
 import type { StockStatus } from "@/content/products";
-import { products } from "@/content/products";
+import { getProductById } from "@/content/products";
 import { newId } from "../format";
 import { str, numOrNull } from "../validation";
 import { orderStatusCustomer, projectStatusCustomer } from "../email/templates";
 import { deliver, type MailResult, type ServiceDeps } from "./deps";
+import { engineText } from "../sizing/text";
 
 /** Yönetici güncellemesinin sonucu: kayıt + (yalnızca durum değiştiyse) müşteri e-postası sonucu */
-export interface AdminUpdateResult<T> { record: T; statusChanged: boolean; email: (MailResult & { to: string }) | null }
+export interface AdminUpdateResult<T> {
+  record: T;
+  statusChanged: boolean;
+  email: (MailResult & { to: string }) | null;
+  /** Durum değişti ama e-posta bilinçli olarak gönderilmedi (adres doğrulanmamış) */
+  emailSkipped?: "unverified";
+}
 
 const maskTo = (email: string) => { const [u, d] = email.split("@"); return d ? `${u.slice(0, 2)}•••@${d}` : "•••"; };
 
@@ -30,7 +37,7 @@ export async function updateProject(deps: ServiceDeps, actor: AdminActor, id: st
     if (status && status !== p.status) {
       statusChanged = true;
       statusLog = [...statusLog, { at: now, status }];
-      history.push({ at: now, by: actor.name, action: `Durum: ${projectStatuses.find((s) => s.value === status)?.label}` });
+      history.push({ at: now, by: actor.name, action: `Durum: ${projectStatuses.find((s) => s.value === status)?.label}`, code: "project.status", value: status });
     }
     if (assignee !== undefined && assignee !== (p.assignee ?? "")) history.push({ at: now, by: actor.name, action: `Sorumlu: ${assignee || "—"}` });
     const notes = note ? [...p.notes, { id: newId(), at: now, author: actor.name, text: note }] : p.notes;
@@ -39,13 +46,19 @@ export async function updateProject(deps: ServiceDeps, actor: AdminActor, id: st
   });
   if (!updated) return null;
   await audit(deps.store, actor, "project.update", updated.number);
-  // Yalnızca durum GERÇEKTEN değiştiyse müşteriye kısa güncelleme; not/sorumlu değişikliği e-posta göndermez
+  // Yalnızca durum GERÇEKTEN değiştiyse müşteriye kısa güncelleme; not/sorumlu değişikliği e-posta göndermez.
+  // Durum e-postası yalnızca DOĞRULANMIŞ adrese gider (doğrulama öncesi oluşturulmuş eski kayıtlar hariç).
   let email: AdminUpdateResult<ProjectRecord>["email"] = null;
+  let emailSkipped: AdminUpdateResult<ProjectRecord>["emailSkipped"];
   if (statusChanged) {
-    const res = await deliver(deps, projectStatusCustomer(updated, deps.siteUrl));
-    email = { ...res, to: maskTo(updated.contact.email) };
+    const v = updated.emailVerification;
+    if (v && v.status !== "verified") emailSkipped = "unverified";
+    else {
+      const res = await deliver(deps, projectStatusCustomer(updated, deps.siteUrl));
+      email = { ...res, to: maskTo(updated.contact.email) };
+    }
   }
-  return { record: updated, statusChanged, email };
+  return { record: updated, statusChanged, email, emailSkipped };
 }
 
 export async function updateOrder(deps: ServiceDeps, actor: AdminActor, id: string, raw: unknown): Promise<AdminUpdateResult<OrderRecord> | null> {
@@ -57,7 +70,7 @@ export async function updateOrder(deps: ServiceDeps, actor: AdminActor, id: stri
   let statusChanged = false;
   const updated = await deps.store.update("orders", (o) => o.id === id, (o): OrderRecord => {
     const history = [...o.history];
-    if (status && status !== o.status) { statusChanged = true; history.push({ at: now, by: actor.name, action: `Durum: ${orderStatuses.find((s) => s.value === status)?.label}` }); }
+    if (status && status !== o.status) { statusChanged = true; history.push({ at: now, by: actor.name, action: `Durum: ${orderStatuses.find((s) => s.value === status)?.label}`, code: "order.status", value: status, public: true }); }
     if (paymentStatus && paymentStatus !== o.paymentStatus) history.push({ at: now, by: actor.name, action: `Ödeme: ${paymentStatuses.find((s) => s.value === paymentStatus)?.label}` });
     const notes = note ? [...o.notes, { id: newId(), at: now, author: actor.name, text: note }] : o.notes;
     if (note) history.push({ at: now, by: actor.name, action: "Şirket içi not eklendi" });
@@ -67,7 +80,7 @@ export async function updateOrder(deps: ServiceDeps, actor: AdminActor, id: stri
   await audit(deps.store, actor, "order.update", updated.number);
   let email: AdminUpdateResult<OrderRecord>["email"] = null;
   if (statusChanged) {
-    const res = await deliver(deps, orderStatusCustomer(updated, orderStatuses.find((s) => s.value === updated.status)?.label ?? updated.status));
+    const res = await deliver(deps, orderStatusCustomer(updated));
     email = { ...res, to: maskTo(updated.customer.email) };
   }
   return { record: updated, statusChanged, email };
@@ -76,7 +89,7 @@ export async function updateOrder(deps: ServiceDeps, actor: AdminActor, id: stri
 const STOCK: StockStatus[] = ["in_stock", "low_stock", "on_order", "out_of_stock"];
 
 export async function updateProductOverride(store: Store, actor: AdminActor, productId: string, raw: unknown) {
-  const product = products.find((p) => p.id === productId);
+  const product = getProductById(productId, "tr");
   if (!product) return null;
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const stock = STOCK.includes(r.stock as StockStatus) ? (r.stock as StockStatus) : undefined;
@@ -114,8 +127,8 @@ export function toCsv(rows: (string | number)[][]) {
 
 export function projectsCsv(list: ProjectRecord[]) {
   return toCsv([
-    ["Proje no", "Tarih", "Durum", "Sorumlu", "Ad", "Firma", "E-posta", "Telefon", "Kullanım alanı", "Önerilen kapasite", "Gerilim", "Güven"],
-    ...list.map((p) => [p.number, p.createdAt, projectStatuses.find((s) => s.value === p.status)?.label ?? p.status, p.assignee ?? "", p.contact.name, p.contact.company ?? "", p.contact.email, p.contact.phone ?? "", p.customerReport.useCaseLabel, p.customerReport.recommended.capacityRange, p.customerReport.recommended.voltage, p.customerReport.confidence]),
+    ["Proje no", "Tarih", "Durum", "Sorumlu", "Ad", "Firma", "E-posta", "E-posta doğrulama", "Dil", "Telefon", "Kullanım alanı", "Önerilen kapasite", "Gerilim", "Güven"],
+    ...list.map((p) => [p.number, p.createdAt, projectStatuses.find((s) => s.value === p.status)?.label ?? p.status, p.assignee ?? "", p.contact.name, p.contact.company ?? "", p.contact.email, p.emailVerification?.status ?? "legacy", p.locale ?? "tr", p.contact.phone ?? "", p.input.useCase ? engineText.tr.useCase[p.input.useCase] : p.customerReport.useCaseLabel, p.customerReport.recommended.capacityRange, p.customerReport.recommended.voltage, p.customerReport.confidence]),
   ]);
 }
 

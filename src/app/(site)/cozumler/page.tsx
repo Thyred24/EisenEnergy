@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
+import { localizedMetadata } from "@/i18n/seo";
 import { SolutionsView } from "@/features/corporate/CorporateViews";
 
-export const metadata: Metadata = { title: "Kullanım Alanları ve Çözümler", description: "Enerji depolama, mikromobilite, savunma ve endüstriyel uygulamalar için batarya çözümleri." };
+export const generateMetadata = (): Promise<Metadata> => localizedMetadata({ key: "solutions" });
 export default function Page() { return <SolutionsView />; }

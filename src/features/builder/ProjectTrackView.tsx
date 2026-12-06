@@ -1,14 +1,16 @@
 "use client";
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { Link, useI18n } from "@/i18n/client";
 import { PageHero } from "@/components/PageHero";
 import { Field } from "@/components/Field";
 import { Icon } from "@/components/Icon";
 import { postJson } from "@/lib/client/api";
-import { formatDate } from "@/lib/format";
 import type { PublicProjectStatus } from "@/lib/services/projects";
 
 export function ProjectTrackView() {
+  const { m, locale, date } = useI18n();
+  const b = m.builder;
+  const st = m.status;
   const [code, setCode] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const [err, setErr] = useState("");
@@ -16,36 +18,38 @@ export function ProjectTrackView() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (code.trim().length < 8) { setErr("Takip numaranızı giriniz (EE-T-… ile başlar)."); setState("error"); setData(null); return; }
+    if (code.trim().length < 8) { setErr(b.tInvalid); setState("error"); setData(null); return; }
     setState("loading"); setErr(""); setData(null);
-    const r = await postJson<PublicProjectStatus>("/api/projects/track", { code });
+    const r = await postJson<PublicProjectStatus>("/api/projects/track", { code }, locale);
     if (r.ok && r.data) { setData(r.data); setState("idle"); }
-    else { setErr(r.error ?? "Sorgu başarısız."); setState("error"); }
+    else { setErr(r.error ?? b.tFailed); setState("error"); }
   }
+
+  const stage = data ? st.publicStage[data.status] : null;
 
   return (
     <>
-      <PageHero eyebrow="Proje takip" title="Projenizin aşamasını görün" crumbs={[{ label: "Proje takip" }]}
-        lead="Teklif talebinizden sonra size verilen takip numarasını girin. Hesap gerekmez; bu ekranda yalnızca projenin aşaması gösterilir." />
+      <PageHero eyebrow={b.tEyebrow} title={b.tTitle} crumbs={[{ label: b.tEyebrow }]} lead={b.tLead} />
       <section className="section section--tight" style={{ paddingTop: 0 }}>
         <div className="container container--narrow stack-lg">
           <form className="form-section stack" onSubmit={submit} noValidate>
-            <Field id="track-code" label="Takip numarası" required hint="Örnek biçim: EE-T-ABCD-EFGH-JKLM-NPQR · E-postanızda da yer alır.">
+            <Field id="track-code" label={b.tCode} required hint={b.tCodeHint}>
               <input id="track-code" className="input mono" autoComplete="off" spellCheck={false} placeholder="EE-T-…" value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} aria-invalid={state === "error" || undefined} />
             </Field>
             {state === "error" && <div className="notice notice--red" role="alert"><Icon name="alert" /><span>{err}</span></div>}
-            <div><button className="btn btn--primary" disabled={state === "loading"}>{state === "loading" ? <><span className="spinner" /> Sorgulanıyor…</> : <>Sorgula <Icon name="search" /></>}</button></div>
+            <div><button className="btn btn--primary" disabled={state === "loading"}>{state === "loading" ? <><span className="spinner" /> {b.tQuerying}</> : <>{b.tQuery} <Icon name="search" /></>}</button></div>
+            <p className="muted" style={{ fontSize: ".82rem" }}>{b.tLost}</p>
           </form>
 
-          {data && (
+          {data && stage && (
             <div className="card card--pad stack-lg" aria-live="polite">
               <div className="stack-sm">
-                <span className="eyebrow">Güncel aşama</span>
-                <h2 className="h2">{data.stage}</h2>
-                <p className="muted">{data.stageText}</p>
+                <span className="eyebrow">{b.tCurrent}</span>
+                <h2 className="h2">{stage.label}</h2>
+                <p className="muted">{stage.text}</p>
               </div>
-              <ol className="track-steps" aria-label="Proje aşamaları">
-                {data.steps.map((s, i) => (
+              <ol className="track-steps" aria-label={b.tStepsAria}>
+                {st.publicSteps.map((s, i) => (
                   <li key={s} className={i < data.step ? "done" : i === data.step ? "current" : ""} aria-current={i === data.step ? "step" : undefined}>
                     <span className="num">{i < data.step ? <Icon name="check" /> : i + 1}</span>
                     <span>{s}</span>
@@ -54,12 +58,15 @@ export function ProjectTrackView() {
               </ol>
               <div className="grid-2">
                 <dl className="kv-list">
-                  <div><dt>Talep tarihi</dt><dd>{formatDate(data.createdAt)}</dd></div>
-                  <div><dt>Son güncelleme</dt><dd>{formatDate(data.updatedAt, true)}</dd></div>
+                  <div><dt>{b.tDate}</dt><dd>{date(data.createdAt)}</dd></div>
+                  <div><dt>{b.tLastUpdate}</dt><dd>{date(data.updatedAt, true)}</dd></div>
                 </dl>
-                <ol className="timeline">{data.timeline.slice().reverse().map((t) => <li key={t.at + t.label}><time dateTime={t.at}>{formatDate(t.at, true)}</time>{t.label}</li>)}</ol>
+                <div>
+                  <h3 className="eyebrow" style={{ marginBottom: 10 }}>{b.tTimeline}</h3>
+                  <ol className="timeline">{data.timeline.slice().reverse().map((t) => <li key={t.at + t.status}><time dateTime={t.at}>{date(t.at, true)}</time>{st.publicStage[t.status].label}</li>)}</ol>
+                </div>
               </div>
-              <p className="muted" style={{ fontSize: ".85rem" }}>Teklif ayrıntıları ve teknik yazışmalar güvenlik nedeniyle bu ekranda gösterilmez; e-posta adresinize iletilir. Sorularınız için <Link href="/iletisim" className="accent">bize yazın</Link>.</p>
+              <p className="muted" style={{ fontSize: ".85rem" }}>{b.tPrivacy} {b.tFoot} <Link href="/iletisim" className="accent">{b.tWriteUs}</Link>.</p>
             </div>
           )}
         </div>

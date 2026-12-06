@@ -1,3 +1,5 @@
+"use client";
+import { useI18n } from "@/i18n/client";
 import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 
@@ -17,9 +19,10 @@ export const describedBy = (id: string, error?: string, hint?: boolean) => (erro
 
 /** Botlar için gizli alan */
 export function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { m } = useI18n();
   return (
     <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}>
-      <label htmlFor="website">Web sitesi</label>
+      <label htmlFor="website">{m.contact.honeypot}</label>
       <input id="website" name="website" tabIndex={-1} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );

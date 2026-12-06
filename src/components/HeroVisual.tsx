@@ -1,4 +1,6 @@
+"use client";
 import type { CSSProperties } from "react";
+import { useI18n } from "@/i18n/client";
 
 /**
  * Açılış alanı görseli: enerji kaynaklarından batarya yığınına ve yüklere
@@ -6,9 +8,9 @@ import type { CSSProperties } from "react";
  * prefers-reduced-motion durumunda durur.
  */
 const sources = [
-  { y: 120, label: "GÜNEŞ", icon: "M0-9v-4M0 9v4M-9 0h-4M9 0h4M-6.4-6.4l-2.8-2.8M6.4 6.4l2.8 2.8M-6.4 6.4l-2.8 2.8M6.4-6.4l2.8-2.8M0-5a5 5 0 1 0 0 10A5 5 0 1 0 0-5" },
-  { y: 280, label: "ŞEBEKE", icon: "M-4-12v6M4-12v6M-8-6h16v4a8 8 0 0 1-16 0v-4ZM0 6v7" },
-  { y: 440, label: "ARAÇ", icon: "M-11 5h22V0l-3-7h-16l-3 7v5ZM-6 9a2.5 2.5 0 1 0 0-.1M6 9a2.5 2.5 0 1 0 0-.1" },
+  { y: 120, icon: "M0-9v-4M0 9v4M-9 0h-4M9 0h4M-6.4-6.4l-2.8-2.8M6.4 6.4l2.8 2.8M-6.4 6.4l-2.8 2.8M6.4-6.4l2.8-2.8M0-5a5 5 0 1 0 0 10A5 5 0 1 0 0-5" },
+  { y: 280, icon: "M-4-12v6M4-12v6M-8-6h16v4a8 8 0 0 1-16 0v-4ZM0 6v7" },
+  { y: 440, icon: "M-11 5h22V0l-3-7h-16l-3 7v5ZM-6 9a2.5 2.5 0 1 0 0-.1M6 9a2.5 2.5 0 1 0 0-.1" },
 ];
 
 const flows = [
@@ -20,9 +22,11 @@ const out = "M420 280 H452";
 const out2 = "M506 280 H526";
 
 export function HeroVisual() {
+  const { m } = useI18n();
+  const t = m.home;
   const modules = [0, 1, 2];
   return (
-    <svg viewBox="0 0 600 560" role="img" aria-label="Güneş, şebeke ve araç kaynaklarından batarya sistemine ve yüklere enerji akışını gösteren çizim">
+    <svg viewBox="0 0 600 560" role="img" aria-label={t.heroVisualAria}>
       <defs>
         <linearGradient id="hvFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2f363e" /><stop offset="1" stopColor="#1a1e23" /></linearGradient>
         <linearGradient id="hvTop" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#3b434c" /><stop offset="1" stopColor="#5a646e" /></linearGradient>
@@ -54,13 +58,13 @@ export function HeroVisual() {
       ))}
 
       {/* Kaynak düğümleri */}
-      {sources.map((s) => (
-        <g key={s.label} transform={`translate(70 ${s.y})`}>
+      {sources.map((s, si) => (
+        <g key={s.y} transform={`translate(70 ${s.y})`}>
           <circle r="34" fill="#181b1f" stroke="rgba(126,196,155,.35)" />
           <circle r="34" fill="none" stroke="#7ec49b" strokeOpacity=".5" className="hv-ring" />
           <circle r="25" fill="rgba(126,196,155,.08)" />
           <path d={s.icon} fill="none" stroke="#8fd1ab" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          <text y="56" textAnchor="middle" fill="#8e98a3" fontSize="10.5" letterSpacing="2.4" fontFamily="var(--font-plex-mono), monospace">{s.label}</text>
+          <text y="56" textAnchor="middle" fill="#8e98a3" fontSize="10.5" letterSpacing="2.4" fontFamily="var(--font-plex-mono), monospace">{t.hvSources[si]}</text>
         </g>
       ))}
 
@@ -111,22 +115,22 @@ export function HeroVisual() {
       <g transform="translate(548 280)">
         <circle r="22" fill="#181b1f" stroke="rgba(126,196,155,.45)" />
         <path d="M2-10-6 2h6l-2 8 8-12H0l2-8Z" fill="#8fd1ab" />
-        <text y="42" textAnchor="middle" fill="#8e98a3" fontSize="10.5" letterSpacing="2.4" fontFamily="var(--font-plex-mono), monospace">YÜK</text>
+        <text y="42" textAnchor="middle" fill="#8e98a3" fontSize="10.5" letterSpacing="2.4" fontFamily="var(--font-plex-mono), monospace">{t.hvLoad}</text>
       </g>
 
       {/* Bilgi kartları */}
       <g className="hv-float" style={{ transformBox: "fill-box" }}>
         <rect x="392" y="52" width="176" height="74" rx="14" fill="rgba(26,29,34,.92)" stroke="rgba(126,196,155,.3)" />
-        <text x="410" y="78" fill="#8e98a3" fontSize="9.5" letterSpacing="2" fontFamily="var(--font-plex-mono), monospace">ŞARJ DURUMU</text>
+        <text x="410" y="78" fill="#8e98a3" fontSize="9.5" letterSpacing="2" fontFamily="var(--font-plex-mono), monospace">{t.hvSoc}</text>
         <rect x="410" y="92" width="140" height="8" rx="4" fill="rgba(255,255,255,.07)" />
         <rect x="410" y="92" width="140" height="8" rx="4" fill="#6fcf97" className="hv-level" />
-        <text x="410" y="116" fill="#a2abb5" fontSize="10" fontFamily="var(--font-plex), sans-serif">Hücre dengeleme aktif</text>
+        <text x="410" y="116" fill="#a2abb5" fontSize="10" fontFamily="var(--font-plex), sans-serif">{t.hvBalance}</text>
       </g>
       <g className="hv-float hv-float--b" style={{ transformBox: "fill-box" }}>
         <rect x="216" y="468" width="200" height="54" rx="14" fill="rgba(26,29,34,.92)" stroke="rgba(126,196,155,.3)" />
         <circle cx="238" cy="495" r="4" fill="#6fcf97" className="dot--pulse" />
-        <text x="252" y="491" fill="#e4e7eb" fontSize="12" fontWeight="600" fontFamily="var(--font-plex), sans-serif">Uygulamaya özel tasarım</text>
-        <text x="252" y="508" fill="#828c97" fontSize="10" fontFamily="var(--font-plex), sans-serif">Mühendis doğrulamalı süreç</text>
+        <text x="252" y="491" fill="#e4e7eb" fontSize="12" fontWeight="600" fontFamily="var(--font-plex), sans-serif">{t.hvCustom}</text>
+        <text x="252" y="508" fill="#828c97" fontSize="10" fontFamily="var(--font-plex), sans-serif">{t.hvVerified}</text>
       </g>
     </svg>
   );

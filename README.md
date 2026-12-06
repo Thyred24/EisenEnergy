@@ -70,7 +70,7 @@ Yazı tipleri (Sora, IBM Plex Sans/Mono) npm paketleriyle projeye gömülüdür;
 | Servis | Durum | Gerekli ayar |
 |---|---|---|
 | **Ödeme** | **Test modu.** Gerçek tahsilat yapılmaz; siparişler "test" olarak işaretlenir ve arayüzde açıkça belirtilir. | Sağlayıcı seçilince `src/lib/payments` altındaki adaptör yazılmalı. `PAYMENT_PROVIDER` girilip adaptör yoksa ödeme adımı kapanır. |
-| **E-posta (SMTP)** | Yapılandırılmadıkça gönderilmez. Kayıt yine saklanır; panelde "SMTP yapılandırılmamış" uyarısı çıkar. `EMAIL_TEST_MODE=1` ile iletiler gönderilmeden `.data/outbox` klasörüne yazılır. | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `NOTIFY_PROJECTS_TO`, `NOTIFY_ORDERS_TO` |
+| **E-posta + doğrulama kodu** | **Sağlayıcı seçilmedi.** Yapılandırılmadıkça hiçbir e-posta gönderilmez ve proje talebindeki adres doğrulanamaz; talep yine kaydedilir, site ve panel bunu açıkça gösterir. `EMAIL_TEST_MODE=1` ile iletiler gönderilmeden `.data/outbox` klasörüne yazılır. Kurulum: **docs/EPOSTA_KURULUM.md** | SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` · veya API: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` · ortak: `MAIL_FROM`, `NOTIFY_PROJECTS_TO`, `NOTIFY_ORDERS_TO`, `VERIFICATION_SECRET` |
 | **Promosyon kodları** | Altyapı hazır, onaylı kural yok. Ödeme sayfasındaki alan "henüz etkin değil" olarak görünür; hiçbir kod kabul edilmez. | Kurallar `src/content/promotions.ts` dosyasına eklenir |
 | **Yapay zekâ** | Anahtar yoksa kural tabanlı yorumlayıcı çalışır (arayüzde belirtilir). | `ANTHROPIC_API_KEY` (isteğe bağlı `ANTHROPIC_MODEL`) |
 | **Veritabanı** | Upstash Redis adaptörü hazır (`src/lib/store/redis.ts`). Redis tanımlı değilse yerelde `.data/` JSON dosyaları kullanılır. Vercel'de Redis yoksa kayıtlar alınmaz ve kullanıcıya açık mesaj gösterilir. | `KV_REST_API_URL`, `KV_REST_API_TOKEN` (Vercel → Storage → Upstash for Redis) |
@@ -93,7 +93,7 @@ Yazı tipleri (Sora, IBM Plex Sans/Mono) npm paketleriyle projeye gömülüdür;
    - `SESSION_SECRET` (en az 32 karakter)
    - `ADMIN_USERS` (`npm run admin:hash` ile üretilen özetle)
    - `SITE_URL` (ör. `https://eisenenergy.vercel.app`)
-   - E-posta için `SMTP_*`, `MAIL_FROM` ve `NOTIFY_*`
+   - E-posta için `SMTP_*` **veya** `EMAIL_PROVIDER` + `RESEND_API_KEY`, ayrıca `MAIL_FROM`, `NOTIFY_*`, `VERIFICATION_SECRET` (bkz. docs/EPOSTA_KURULUM.md)
 3. Değişkenleri ekledikten sonra yeniden dağıtın (**Redeploy**). Ortam değişkenleri yalnızca yeni dağıtımda devreye girer.
 4. `/yonetim/ayarlar` sayfasında "Veri deposu: Upstash Redis (kalıcı)" yazdığını kontrol edin.
 
@@ -102,6 +102,32 @@ Neden gerekli: Vercel'de uygulama sunucusuz çalışır ve dosya sistemi salt ok
 Bilinen sınır: Hız sınırlayıcı bellek içidir ve her sunucu örneğinde ayrı sayar. Daha sıkı koruma için Redis tabanlı bir sınırlayıcıya geçilebilir.
 
 ## Bu sürümde yapılan değişiklikler
+
+### Çok dilli site (Türkçe · English · Deutsch)
+- Türkçe öneksiz kalır (`/urunler`); İngilizce `/en/urunler`, Almanca `/de/urunler`. **Mevcut adresler ve iç bağlantılar değişmedi**; aynı Türkçe yol adları her dilde kullanılır. `/tr/...` adresleri kalıcı olarak öneksiz adrese yönlenir.
+- Yaklaşım: `src/i18n/` — ad alanı başına sözlük dosyaları (`dict/*.ts`, `dict({ tr, en, de })`). TypeScript her dilde aynı anahtarları zorunlu tutar; `tests/i18n.test.ts` anahtar ve `{yer tutucu}` uyumunu ayrıca denetler. Yeni metin = sözlüğe bir anahtar.
+- İçerik dosyaları (`content/*.ts`) üç dilde metin taşır; ürün kodları, fiyat ve stok dilden bağımsızdır.
+- Çevrilenler: gezinme, düğmeler, formlar ve doğrulama mesajları, sunucu hata mesajları (istek `x-eisen-locale` başlığıyla dil bildirir), proje oluşturucu ve müşteri raporu, takip ekranları, sepet/ödeme, yönetim paneli arayüzü, müşteri e-postaları, "doğrulanacak / örnek" etiketleri, 404.
+- Bilinçli istisnalar: şirket içi mühendislik raporu, iç notlar ve panel geçmiş açıklamaları Türkçe üretilir (iç ekip dili); şirkete giden bildirim e-postaları Türkçedir. Serbest metin yorumlayıcı en iyi Türkçe metinde çalışır (arayüzde belirtilir). Sipariş satırlarındaki ürün adı Türkçe katalogdan kaydedilir; takip ekranında ziyaretçinin dilinde gösterilir.
+- Dil seçici: başlıkta klavye/ekran okuyucu uyumlu açılır menü (`aria-expanded`, `aria-controls`, `lang`, `hreflang`, Esc ile kapanır, odak yönetimi), mobil menüde ve alt bilgide satır içi liste. Dil değişince aynı sayfanın karşılığına gidilir; sorgu parametreleri korunur.
+- SEO: `<html lang>`, her sayfada dile göre başlık/açıklama, kanonik adres, `hreflang` (tr/en/de/x-default) alternatifleri, Open Graph `locale`/`alternateLocale`, üç dilli `sitemap.xml` (alternatiflerle), dil önekli yolları da kapsayan `robots.txt`.
+- Para, sayı ve tarih biçimleri arayüz diline göre (`tr-TR`, `en-GB`, `de-DE`); para birimi ticari ayardan (`NEXT_PUBLIC_CURRENCY`) gelir.
+
+### Hero: dar ekranlarda düzen
+- Yerleşim artık ekran genişliğine değil, hero'nun **kendi genişliğine** bağlı (CSS container query). İki sütuna yer kalmadığında metin tek sütuna geçer, **animasyonlu görsel tamamen kaldırılır** ve yerine tasarımla uyumlu **sabit** devre çizgili arka plan gösterilir.
+- Ek güvence: `ResizeObserver` ızgaranın gerçekten dikey yerleşime geçtiğini (yakınlaştırma, büyük yazı tipi vb.) algılayıp aynı sabit duruma geçirir (`data-stacked`).
+- Yatay taşma ve metin üstüne binme yok (1440, 1000, 820, 390 ve 360 px genişlikte doğrulandı). `prefers-reduced-motion` açıkken görsel tamamlanmış, hareketsiz hâliyle gösterilir. Diğer sayfaların arka plan animasyonları değişmedi.
+
+### E-posta doğrulama kodu (proje talebi)
+- Teklif formu gönderilince talep **önce kaydedilir**, sonra formdaki adrese 6 haneli kod gider. Kod girilince adres "doğrulandı" olur, takip numarası üretilir ve ekranda + onay e-postasında verilir; şirkete kısa bildirim gider.
+- **Müşteri hesabı değildir:** oturum, giriş veya profil oluşturulmaz.
+- Güvenlik: Web Crypto ile eşit dağılımlı rastgele kod; veritabanında yalnızca sunucu sırrıyla HMAC-SHA256 özeti; 10 dk geçerlilik; tek kullanım; kod başına 5 yanlış deneme; 60 sn yeniden gönderim beklemesi; talep başına 5, adres başına saatte 6 gönderim; IP hız sınırları; sabit zamanlı karşılaştırma. Kod hiçbir yanıtta, logda veya e-posta kaydında yer almaz (e-posta konusu kod içermez).
+- Gönderim başarısızsa talep silinmez, `submissionId` sayesinde mükerrer talep oluşmaz; kullanıcı açık hata ve "yeni kod gönder" seçeneği görür.
+- E-posta yapılandırılmamışsa arayüz e-posta gönderilmiş gibi **davranmaz**: talep "doğrulanamadı" olarak kaydedilir, ziyaretçi talebini izleyebilsin diye takip numarası bir kez ekranda gösterilir.
+- Panelden durum değişikliği e-postası yalnızca doğrulanmış adrese gider (doğrulama öncesi oluşturulmuş eski kayıtlar hariç). Panelde doğrulama rozeti, dil, CSV'de doğrulama sütunu ve "Doğrulanmamış e-posta" göstergesi var.
+- E-posta teslimi: SMTP (nodemailer, 587'de STARTTLS zorunlu) veya isteğe bağlı **HTTP API (Resend)** uyarlaması (`Idempotency-Key` ile). Seçim ve kurulum: **docs/EPOSTA_KURULUM.md**.
+- Testler: `tests/verification.test.ts` (sahte posta kutusu, gerçek adrese gönderim yok) ve `tests/i18n.test.ts`.
+
 
 ### 1. Proje oluşturucu: düzenle ve doğrudan sonuca dön
 - Kontrol adımındaki **Düzenle** düğmesi yalnızca ilgili adımı açar. Diğer adımlar kilitlenir ve üstte "Yalnızca bu adımı düzenliyorsunuz" bandı görünür.
@@ -165,7 +191,7 @@ Eski hesapta DoD sabit (%90 LFP / %85 NMC) ve DC verimi %95 olarak kullanılıyo
 
 ## Müşteriden netleştirilecek kararlar
 
-1. **Hedef pazar ve dil:** Türkiye, Avrupa veya çoklu pazar mı? Site dili ne olacak? (Şu an Türkçe, `TRY`, `tr-TR`; `.env` ile değiştirilebilir.)
+1. **Hedef pazar:** Türkiye, Avrupa veya çoklu pazar mı? Arayüz üç dilde (tr/en/de); para birimi tek (`NEXT_PUBLIC_CURRENCY`, şu an `TRY`). İngilizce/Almanca metinlerin ana dil kontrolü önerilir.
 2. **Satış modeli:** Fiyat herkese açık mı, teklif ile mi, yoksa ürün bazlı karma mı? (Altyapı ürün bazında ikisini de destekler.)
 3. **Ödeme sağlayıcısı:** Hangi sağlayıcı kullanılacak, taksit ve iade beklentileri neler?
 4. **Vergi gösterimi:** Fiyatlar KDV dahil mi? (`commerceConfig.pricesIncludeTax` şu an "netleştirilecek".)
@@ -176,7 +202,7 @@ Eski hesapta DoD sabit (%90 LFP / %85 NMC) ve DC verimi %95 olarak kullanılıyo
 9. **Kurumsal içerik:** Şirket tanıtım metni, telefon, adres, sosyal medya, sertifika ve referans kanıtları.
 10. **Hukuki metinler:** KVKK, çerez, mesafeli satış, iade/teslimat ve kullanım koşulları (hukuk danışmanı onayıyla).
 11. **Promosyon kampanyaları:** Onaylı kodlar, indirim türü ve oranı, geçerlilik tarihleri, alt tutar, kullanım sınırı, diğer kampanyalarla birleşme kuralı ve iade durumunda indirimin nasıl ele alınacağı.
-12. **SMTP hesabı:** Gönderici adres, SPF/DKIM/DMARC kayıtları ve durum e-postalarının hangi aşamalarda gideceği.
+12. **E-posta sağlayıcısı (henüz seçilmedi):** SMTP mi API mi, gönderici adres, SPF/DKIM/DMARC kayıtları, bildirim alıcıları ve KVKK metninin doğrulama bölümü (bkz. docs/EPOSTA_KURULUM.md §9).
 13. **Altyapı:** Barındırma ortamı (sunucu tarafı uygulama ve veritabanı desteği), alan adı/DNS ve gönderici e-posta hesabı.
 
 ## Kod yapısı
@@ -191,7 +217,8 @@ src/
   content/              Düzenlenebilir içerik: ürünler, çözümler, makaleler, SSS, yasal
   lib/sizing/           Boyutlandırma motoru, varsayımlar, ortak yardımcılar
   lib/services/         İş mantığı (sipariş, proje, iletişim, yönetim, katalog)
-  lib/store/            Depolama arayüzü + JSON dosya / bellek uygulamaları
+  lib/store/            Depolama arayüzü + JSON dosya / bellek / Upstash Redis uygulamaları
+  i18n/                 Dil yapılandırması, sözlükler (dict/), istemci/sunucu yardımcıları, SEO
   lib/email|payments|ai|auth/   Entegrasyon noktaları
   styles/               Tasarım belirteçleri ve bileşen stilleri
 preview/                Tarayıcı önizlemesi (aynı bileşenler, sahte API) — yayına dahil değildir

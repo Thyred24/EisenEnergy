@@ -1,17 +1,19 @@
+"use client";
 import { ProjectBuilder } from "./ProjectBuilder";
 import { PageHero } from "@/components/PageHero";
 import { Icon } from "@/components/Icon";
+import { useI18n } from "@/i18n/client";
 
 export function BuilderPage({ initialUseCase }: { initialUseCase?: string }) {
+  const { m } = useI18n();
+  const b = m.builder;
+  const icons = ["check", "check", "shield"] as const;
   return (
     <>
-      <PageHero eyebrow="Akıllı proje oluşturucu" title={<><span className="metal">Batarya sisteminizi</span> <span className="accent">birlikte tanımlayalım.</span></>}
-        crumbs={[{ label: "Proje Oluşturucu" }]}
-        lead="İhtiyacınızı anlatın, birkaç soruyu yanıtlayın; önerilen sistem yaklaşımını gerekçeleriyle görün. Dilerseniz üyelik olmadan teklif isteyin.">
+      <PageHero eyebrow={b.pageEyebrow} title={<><span className="metal">{b.pageTitleA}</span> <span className="accent">{b.pageTitleB}</span></>}
+        crumbs={[{ label: b.pageCrumb }]} lead={b.pageLead}>
         <div className="row" style={{ marginTop: 22, gap: "10px 22px", fontSize: ".86rem", color: "var(--text-dim)" }}>
-          <span className="row" style={{ gap: 8 }}><Icon name="check" width={16} height={16} style={{ color: "var(--green)" }} /> Yaklaşık 3–5 dakika</span>
-          <span className="row" style={{ gap: 8 }}><Icon name="check" width={16} height={16} style={{ color: "var(--green)" }} /> Üyelik gerekmez</span>
-          <span className="row" style={{ gap: 8 }}><Icon name="shield" width={16} height={16} style={{ color: "var(--green)" }} /> Sonuçlar mühendis onayından geçer</span>
+          {b.pageMeta.map((t, i) => <span key={t} className="row" style={{ gap: 8 }}><Icon name={icons[i]} width={16} height={16} style={{ color: "var(--green)" }} /> {t}</span>)}
         </div>
       </PageHero>
       <section className="section section--tight" style={{ paddingTop: 0 }}>

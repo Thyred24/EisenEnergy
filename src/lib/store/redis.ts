@@ -19,6 +19,7 @@ const KEY_FIELD: { [K in CollectionName]: (item: Collections[K]) => string } = {
   productOverrides: (i) => i.productId,
   emailLog: (i) => i.id,
   audit: (i) => i.id,
+  verifications: (i) => i.id,
 };
 
 /** Listeleme sırası: en yeni kayıt en üstte (dosya deposuyla aynı davranış) */

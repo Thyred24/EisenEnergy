@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { localeFromRequest } from "@/i18n/server";
+import { serverMessages } from "@/i18n/server-messages";
 import { getDeps, requireAdminApi, withErrors } from "@/lib/server";
 import { updateOrder } from "@/lib/services/admin";
 
@@ -7,8 +9,8 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
   if (error) return error;
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const r = await updateOrder(getDeps(), session, id, body);
-  return r ? NextResponse.json({ ok: true, statusChanged: r.statusChanged, email: r.email }) : NextResponse.json({ error: "Sipariş bulunamadı" }, { status: 404 });
+  const r = await updateOrder(getDeps(req), session, id, body);
+  return r ? NextResponse.json({ ok: true, statusChanged: r.statusChanged, email: r.email }) : NextResponse.json({ error: serverMessages(localeFromRequest(req)).api.notFound }, { status: 404 });
 }
 
 export const PATCH = withErrors(handlePATCH);

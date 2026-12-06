@@ -1,8 +1,9 @@
 import { commerceConfig } from "./config";
+import { intlLocale, type Locale } from "@/i18n/config";
 
-export function formatPrice(amount: number, currency = commerceConfig.currency) {
+export function formatPrice(amount: number, currency = commerceConfig.currency, locale?: Locale) {
   try {
-    return new Intl.NumberFormat(commerceConfig.locale, {
+    return new Intl.NumberFormat(locale ? intlLocale[locale] : commerceConfig.locale, {
       style: "currency",
       currency,
       maximumFractionDigits: 2,
@@ -12,13 +13,13 @@ export function formatPrice(amount: number, currency = commerceConfig.currency) 
   }
 }
 
-export function formatNumber(n: number, digits = 1) {
-  return new Intl.NumberFormat("tr-TR", { maximumFractionDigits: digits }).format(n);
+export function formatNumber(n: number, digits = 1, locale: Locale = "tr") {
+  return new Intl.NumberFormat(intlLocale[locale], { maximumFractionDigits: digits }).format(n);
 }
 
-export function formatDate(iso: string, withTime = false) {
+export function formatDate(iso: string, withTime = false, locale: Locale = "tr") {
   const d = new Date(iso);
-  return new Intl.DateTimeFormat("tr-TR", {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
     day: "2-digit",
     month: "short",
     year: "numeric",

@@ -4,37 +4,26 @@
  * daima bu dosyada, `assumptions.ts` içindeki onaylanabilir değerlerle yapılır.
  */
 import { sizingAssumptions as A, ASSUMPTIONS_APPROVED, usableFractionRange } from "./assumptions";
+import type { Locale } from "@/i18n/config";
+import { engineText, type EngineText } from "./text";
 import type { AnalysisResult, CompanyReport, ComponentLine, CustomerReport, Issue, ProjectInput } from "./types";
-import { useCaseLabels, environmentLabels, chargeSourceLabels, pos, num, fmtW, fmtWh, summarizeLoads, inverterContext, type LoadSummary } from "./common";
+import { environmentLabels, pos, num, fmtW, fmtWh, summarizeLoads, inverterContext, type LoadSummary } from "./common";
 
 export { useCaseLabels, environmentLabels, chargeSourceLabels, emptyInput, summarizeLoads, fmtWh, inverterContext } from "./common";
 
-const pct = (x: number) => `%${Math.round(x * 100)}`;
+/** Yüzde biçimi: Türkçe "%80", İngilizce "80%", Almanca "80 %" */
+const pctL = (x: number, locale: Locale = "tr") => { const v = Math.round(x * 100); return locale === "tr" ? `%${v}` : locale === "de" ? `${v} %` : `${v}%`; };
+const pct = (x: number) => pctL(x);
+const dec = (x: number, locale: Locale) => (locale === "en" ? String(x) : String(x).replace(".", ","));
 /** Pay katsayısı (inverter sürekli gücü için) — geçici varsayım */
 const INVERTER_CONTINUOUS_MARGIN = 1.25;
 
 type Chem = "LFP" | "NMC";
 
-function pickChemistry(input: ProjectInput): { chem: Chem; label: string; note: string } {
-  if (input.useCase === "micromobility" || input.weightCritical) {
-    return {
-      chem: "NMC",
-      label: "Li-ion (NMC) — alternatif: LFP",
-      note: "Ağırlık ve hacim öncelikli olduğu için enerji yoğunluğu yüksek NMC öne çıkar; çevrim ömrü ve termal güvenlik önceliği varsa LFP de değerlendirilir.",
-    };
-  }
-  if (input.useCase === "defense") {
-    return {
-      chem: "LFP",
-      label: "Uygulamaya göre belirlenecek (LFP / NMC)",
-      note: "Saha uygulamalarında kimya; sıcaklık aralığı, güvenlik şartnamesi ve ağırlık hedefine göre mühendislik ekibince seçilir. Ön hesapta LFP varsayılmıştır.",
-    };
-  }
-  return {
-    chem: "LFP",
-    label: "LFP (LiFePO₄)",
-    note: "Sabit ve yarı sabit uygulamalarda uzun çevrim ömrü ve termal kararlılığı nedeniyle LFP öne çıkar.",
-  };
+function pickChemistry(input: ProjectInput, T: EngineText): { chem: Chem; label: string; note: string } {
+  if (input.useCase === "micromobility" || input.weightCritical) return { chem: "NMC", label: T.chem.nmcLabel, note: T.chem.nmcNote };
+  if (input.useCase === "defense") return { chem: "LFP", label: T.chem.defLabel, note: T.chem.defNote };
+  return { chem: "LFP", label: T.chem.lfpLabel, note: T.chem.lfpNote };
 }
 
 function tempFactor(tempMin: number | null) {
@@ -43,93 +32,112 @@ function tempFactor(tempMin: number | null) {
   return 1;
 }
 
-function resolveVoltage(input: ProjectInput, peakW: number | null, chem: Chem) {
+function resolveVoltage(input: ProjectInput, peakW: number | null, chem: Chem, T: EngineText, W: (w: number) => string) {
   const map: Record<string, { label: string; value: number }> = {
     "12": { label: "12 V", value: chem === "LFP" ? 12.8 : 11.1 },
     "24": { label: "24 V", value: chem === "LFP" ? 25.6 : 25.2 },
     "36": { label: "36 V", value: chem === "LFP" ? 38.4 : 36 },
     "48": { label: "48 V", value: chem === "LFP" ? 51.2 : 50.4 },
   };
-  if (input.voltage in map) return { ...map[input.voltage], source: "user" as const, note: "Belirttiğiniz sistem gerilimi esas alınmıştır." };
+  if (input.voltage in map) return { ...map[input.voltage], source: "user" as const, note: T.volt.user };
   if (input.voltage === "other" && pos(input.customVoltage)) {
-    return { label: `${input.customVoltage} V`, value: input.customVoltage, source: "user" as const, note: "Belirttiğiniz özel gerilim esas alınmıştır." };
+    return { label: `${input.customVoltage} V`, value: input.customVoltage, source: "user" as const, note: T.volt.userCustom };
   }
   if (input.voltage === "hv") {
-    return { label: "Yüksek gerilim (> 60 V DC)", value: null, source: "user" as const, note: "Yüksek gerilim mimarileri ek güvenlik gereksinimleri içerir ve mühendis değerlendirmesi gerektirir." };
+    return { label: T.volt.hvLabel, value: null, source: "user" as const, note: T.volt.hvNote };
   }
   if (input.useCase === "micromobility") {
-    return { label: "Motor kontrolcüsüne göre", value: null, source: "pending" as const, note: "Mikromobilitede gerilim, motor ve kontrolcünün çalışma aralığına göre belirlenir." };
+    return { label: T.volt.mmLabel, value: null, source: "pending" as const, note: T.volt.mmNote };
   }
-  if (!peakW) return { label: "Yük bilgisi tamamlanınca belirlenecek", value: null, source: "pending" as const, note: "Gerilim önerisi için güç bilgisi gerekir." };
+  if (!peakW) return { label: T.volt.pendingLabel, value: null, source: "pending" as const, note: T.volt.pendingNote };
   const band = A.voltageBands.find((b) => peakW <= b.maxPeakW);
   if (band) {
-    return { label: band.label, value: band.value, source: "suggested" as const, note: `Yaklaşık ${fmtW(peakW)} tepe güç için akımı makul seviyede tutan gerilim sınıfı önerilmiştir.` };
+    return { label: band.label, value: band.value, source: "suggested" as const, note: T.volt.band(W(peakW)) };
   }
-  return { label: "Yüksek gerilim mimarisi", value: null, source: "suggested" as const, note: `${fmtW(peakW)} üzerindeki güçlerde yüksek gerilim mimarisi değerlendirilir; mühendis incelemesi gerekir.` };
+  return { label: T.volt.hvArchLabel, value: null, source: "suggested" as const, note: T.volt.hvArch(W(peakW)) };
 }
 
-export function detectIssues(input: ProjectInput, loads: LoadSummary = summarizeLoads(input)): Issue[] {
+export function detectIssues(input: ProjectInput, loads: LoadSummary = summarizeLoads(input), locale: Locale = "tr"): Issue[] {
+  const T = engineText[locale];
+  const I = T.issue;
+  const W = (w: number) => fmtW(w, locale);
   const issues: Issue[] = [];
   const add = (i: Issue) => issues.push(i);
   const inv = inverterContext(input);
 
-  if (!input.useCase) add({ id: "usecase", level: "missing", field: "useCase", message: "Kullanım alanı seçilmedi.", question: "Batarya hangi uygulamada kullanılacak?" });
+  if (!input.useCase) add({ id: "usecase", level: "missing", field: "useCase", message: I.usecase[0], question: I.usecase[1] });
   if (!loads.continuousW && !loads.dailyWh) {
-    add({ id: "loads", level: "missing", field: "loads", message: "Yük veya güç bilgisi yok.", question: "Beslemek istediğiniz cihazlar ve yaklaşık güçleri (W) nedir?" });
+    add({ id: "loads", level: "missing", field: "loads", message: I.loads[0], question: I.loads[1] });
   }
   if (loads.loadsMissingHours > 0) {
-    add({ id: "hours", level: "missing", field: "loads", message: `${loads.loadsMissingHours} yük için günlük çalışma süresi girilmedi.`, question: "Bu cihazlar günde kaç saat çalışıyor?" });
+    add({ id: "hours", level: "missing", field: "loads", message: I.hours[0](String(loads.loadsMissingHours)), question: I.hours[1] });
   }
   if (!pos(input.runtimeHours) && !loads.dailyWh) {
-    add({ id: "runtime", level: "missing", field: "runtimeHours", message: "Çalışma süresi veya günlük enerji ihtiyacı belirtilmedi.", question: "Sistem şarj olmadan kaç saat çalışmalı?" });
+    add({ id: "runtime", level: "missing", field: "runtimeHours", message: I.runtime[0], question: I.runtime[1] });
   }
   if (input.voltage === "unknown" && input.useCase === "micromobility") {
-    add({ id: "mm-voltage", level: "missing", field: "voltage", message: "Mikromobilite için sistem gerilimi gerekli.", question: "Motor/kontrolcünüz kaç volt ile çalışıyor?" });
+    add({ id: "mm-voltage", level: "missing", field: "voltage", message: I.mmVoltage[0], question: I.mmVoltage[1] });
   }
   if (input.voltage === "other" && !pos(input.customVoltage)) {
-    add({ id: "custom-voltage", level: "missing", field: "voltage", message: "Özel gerilim değeri girilmedi.", question: "Hedef sistem gerilimi kaç volt?" });
+    add({ id: "custom-voltage", level: "missing", field: "voltage", message: I.customVoltage[0], question: I.customVoltage[1] });
   }
   if (!num(input.tempMin) || !num(input.tempMax)) {
-    add({ id: "temp", level: "missing", field: "temp", message: "Çalışma sıcaklık aralığı eksik.", question: "Batarya en düşük ve en yüksek kaç °C ortamda çalışacak?" });
+    add({ id: "temp", level: "missing", field: "temp", message: I.temp[0], question: I.temp[1] });
   }
-  if (!input.environment) add({ id: "env", level: "missing", field: "environment", message: "Kullanım ortamı seçilmedi.", question: "Batarya iç mekânda mı, dış mekânda mı, araç üzerinde mi kullanılacak?" });
-  if (!input.chargeSources.length) add({ id: "charge", level: "missing", field: "chargeSources", message: "Şarj kaynağı belirtilmedi.", question: "Batarya hangi kaynaktan şarj edilecek?" });
+  if (!input.environment) add({ id: "env", level: "missing", field: "environment", message: I.env[0], question: I.env[1] });
+  if (!input.chargeSources.length) add({ id: "charge", level: "missing", field: "chargeSources", message: I.charge[0], question: I.charge[1] });
   // İnverter gücü yalnızca kullanıcının verdiği eşzamanlı güçten belirlenir; günlük enerjiden türetilmez
   if (inv !== "none" && !loads.continuousW && loads.dailyWh) {
     add({
       id: "inverter-power",
       level: inv === "required" ? "missing" : "warning",
       field: "loads",
-      message: "İnverter gücü için aynı anda çalışacak yüklerin toplam gücü gerekiyor; günlük enerji tüketiminden inverter gücü türetilmez.",
-      question: inv === "required" ? "Aynı anda çalışacak cihazların toplam gücü (W) ve en yüksek kalkış gücü nedir?" : undefined,
+      message: I.inverterPower[0],
+      question: inv === "required" ? I.inverterPower[1] : undefined,
     });
   }
 
   if (num(input.tempMin) && num(input.tempMax) && input.tempMin > input.tempMax) {
-    add({ id: "temp-order", level: "conflict", field: "temp", message: "En düşük sıcaklık en yüksek sıcaklıktan büyük girilmiş.", question: "Sıcaklık değerlerini kontrol eder misiniz?" });
+    add({ id: "temp-order", level: "conflict", field: "temp", message: I.tempOrder[0], question: I.tempOrder[1] });
   }
   if (pos(input.peakPowerW) && loads.continuousW && input.peakPowerW < loads.continuousW) {
-    add({ id: "peak-lt", level: "conflict", field: "peakPowerW", message: `Tepe güç (${fmtW(input.peakPowerW)}) sürekli güçten (${fmtW(loads.continuousW)}) düşük görünüyor.`, question: "Tepe gücü kalkış anındaki en yüksek güç olarak kontrol eder misiniz?" });
+    add({ id: "peak-lt", level: "conflict", field: "peakPowerW", message: I.peakLt[0](W(input.peakPowerW), W(loads.continuousW)), question: I.peakLt[1] });
   }
   if (input.voltage === "12" && loads.peakW && loads.peakW > 2000) {
-    add({ id: "12v-high", level: "conflict", field: "voltage", message: `12 V sistemde ${fmtW(loads.peakW)} tepe güç çok yüksek akım gerektirir.`, question: "Daha yüksek bir sistem gerilimi (24 / 48 V) kullanılabilir mi?" });
+    add({ id: "12v-high", level: "conflict", field: "voltage", message: I.v12High[0](W(loads.peakW)), question: I.v12High[1] });
   }
   if (num(input.tempMin) && input.tempMin < 0) {
-    add({ id: "cold", level: "warning", message: "Donma noktası altındaki ortamlarda şarj için ısıtma veya sıcaklık kontrollü şarj gerekebilir." });
+    add({ id: "cold", level: "warning", message: I.cold });
   }
   if (input.useCase === "micromobility" && loads.dailyWh && loads.dailyWh > 3000) {
-    add({ id: "mm-large", level: "warning", message: "Girilen enerji ihtiyacı tipik mikromobilite paketlerinin üzerinde; değerleri kontrol edin." });
+    add({ id: "mm-large", level: "warning", message: I.mmLarge });
   }
-  if (input.useCase === "defense") add({ id: "defense", level: "review", message: "Savunma / saha uygulamaları her durumda mühendis incelemesine yönlendirilir." });
-  if (input.voltage === "hv") add({ id: "hv", level: "review", message: "Yüksek gerilim mimarisi mühendis incelemesi gerektirir." });
+  if (input.useCase === "defense") add({ id: "defense", level: "review", message: I.defense });
+  if (input.voltage === "hv") add({ id: "hv", level: "review", message: I.hv });
   return issues;
 }
 
-export function analyzeProject(input: ProjectInput, now = new Date()): AnalysisResult {
+/**
+ * @param locale Müşteri raporu ve uyarıların dili. Şirket içi mühendislik raporu her
+ *               zaman Türkçe üretilir (iç ekip dili) — farklı dilde istenirse ayrıca TR hesaplanır.
+ */
+export function analyzeProject(input: ProjectInput, now = new Date(), locale: Locale = "tr"): AnalysisResult {
+  if (locale !== "tr") {
+    const local = analyzeProjectIn(input, now, locale);
+    return { ...local, company: analyzeProjectIn(input, now, "tr").company };
+  }
+  return analyzeProjectIn(input, now, "tr");
+}
+
+function analyzeProjectIn(input: ProjectInput, now: Date, locale: Locale): AnalysisResult {
+  const T = engineText[locale];
+  const W = (w: number) => fmtW(w, locale);
+  const WH = (wh: number) => fmtWh(wh, locale);
+  const P = (x: number) => pctL(x, locale);
   const loads = summarizeLoads(input);
-  const issues = detectIssues(input, loads);
-  const chem = pickChemistry(input);
-  const voltage = resolveVoltage(input, loads.peakW, chem.chem);
+  const issues = detectIssues(input, loads, locale);
+  const chem = pickChemistry(input, T);
+  const voltage = resolveVoltage(input, loads.peakW, chem.chem, T, W);
   const inv = inverterContext(input);
 
   // 1) Yüke ulaşması gereken enerji
@@ -156,19 +164,19 @@ export function analyzeProject(input: ProjectInput, now = new Date()): AnalysisR
 
   const peakCurrent = loads.peakW && voltage.value ? loads.peakW / voltage.value : null;
   if (peakCurrent && peakCurrent > A.highCurrentA) {
-    issues.push({ id: "high-current", level: "review", message: `${loads.peakEstimated ? "Tahmini" : "Hesaplanan"} tepe akım yaklaşık ${Math.round(peakCurrent)} A; kablo, koruma ve BMS seçimi mühendis değerlendirmesi gerektirir.` });
+    issues.push({ id: "high-current", level: "review", message: T.issue.highCurrent(loads.peakEstimated, String(Math.round(peakCurrent))) });
   }
   if (highWh && highWh > A.reviewEnergyWh) {
-    issues.push({ id: "large", level: "review", message: `Tahmini nominal kapasite ${fmtWh(highWh)} üzerinde; büyük sistemler mühendis incelemesine yönlendirilir.` });
+    issues.push({ id: "large", level: "review", message: T.issue.large(WH(highWh)) });
   }
   if (input.weightCritical && highWh && highWh > 10000) {
-    issues.push({ id: "weight", level: "warning", message: "Ağırlık kritik belirtilmiş ancak kapasite ihtiyacı yüksek; hedef ağırlık sınırını paylaşmanız önerilir." });
+    issues.push({ id: "weight", level: "warning", message: T.issue.weight });
   }
 
   const blocking = issues.filter((i) => i.level === "missing" || i.level === "conflict").length;
   const confidence: CustomerReport["confidence"] = !needWh ? "düşük" : blocking === 0 ? "yüksek" : blocking <= 2 ? "orta" : "düşük";
   const engineerReviewRequired = true; // Tüm öneriler üretim öncesi mühendis onayından geçer
-  const useCaseLabel = input.useCase ? useCaseLabels[input.useCase] : "Belirtilmedi";
+  const useCaseLabel = input.useCase ? T.useCase[input.useCase] : T.notSpecified;
 
   // ── İnverter (yalnızca anlamlı mimarilerde) ─────────────
   let inverter: CustomerReport["recommended"]["inverter"] = null;
@@ -179,81 +187,75 @@ export function analyzeProject(input: ProjectInput, now = new Date()): AnalysisR
       inverter = {
         required,
         basis: loads.peakEstimated ? "estimated" : "user",
-        label: `Sürekli ≥ ${fmtW(cont)}`,
-        detail: loads.peakEstimated
-          ? `Verdiğiniz ${fmtW(loads.continuousW)} eşzamanlı güce %${Math.round((INVERTER_CONTINUOUS_MARGIN - 1) * 100)} pay eklenmiştir (varsayım). Kalkış gücü verilmediği için ${fmtW(loads.peakW as number)} tepe değeri yalnızca TAHMİNDİR; motor, kompresör ve pompa gibi yüklerin kalkış akımıyla doğrulanmalıdır.`
-          : `Verdiğiniz ${fmtW(loads.continuousW)} eşzamanlı güce %${Math.round((INVERTER_CONTINUOUS_MARGIN - 1) * 100)} pay eklenmiştir (varsayım); kalkış için verdiğiniz ${fmtW(loads.peakW as number)} tepe gücü karşılanmalıdır.`,
+        label: T.inv.cont(W(cont)),
+        detail: (loads.peakEstimated ? T.inv.estimated : T.inv.user)(W(loads.continuousW), String(Math.round((INVERTER_CONTINUOUS_MARGIN - 1) * 100)), W(loads.peakW as number)),
       };
     } else {
       inverter = {
         required,
         basis: "missing",
-        label: "Güç bilgisi gerekli",
-        detail: "Aynı anda çalışacak yüklerin toplam gücü verilmediği için inverter gücü hesaplanmadı. Günlük enerji tüketimi (Wh) inverter gücünü belirlemez; eşzamanlı yükler ve kalkış akımları gerekir.",
+        label: T.inv.missingLabel,
+        detail: T.inv.missing,
       };
     }
-    if (!required) inverter.detail = `AC (230 V) cihaz beslenecekse gereklidir. ${inverter.detail}`;
+    if (!required) inverter.detail = T.inv.optional(inverter.detail);
   }
 
   // ── Müşteri raporu ────────────────────────────────────────
-  const summary: string[] = [`Kullanım alanı: ${useCaseLabel}${input.units > 1 ? ` · ${input.units} adet sistem` : ""}`];
-  if (loads.continuousW) summary.push(`Sürekli güç ihtiyacı: yaklaşık ${fmtW(loads.continuousW)}${loads.peakW ? ` · tepe güç ${loads.peakEstimated ? "(tahmini) " : ""}${fmtW(loads.peakW)}` : ""}`);
-  if (loads.dailyWh) summary.push(`Günlük enerji tüketimi: yaklaşık ${fmtWh(loads.dailyWh)}`);
-  if (pos(input.runtimeHours)) summary.push(`İstenen kesintisiz çalışma: ${input.runtimeHours} saat`);
-  if (pos(input.autonomyDays)) summary.push(`Şarjsız otonomi: ${input.autonomyDays} gün`);
+  const summary: string[] = [`${T.sum.useCase(useCaseLabel)}${input.units > 1 ? T.sum.units(String(input.units)) : ""}`];
+  if (loads.continuousW) summary.push(`${T.sum.cont(W(loads.continuousW))}${loads.peakW ? T.sum.peak(loads.peakEstimated, W(loads.peakW)) : ""}`);
+  if (loads.dailyWh) summary.push(T.sum.daily(WH(loads.dailyWh)));
+  if (pos(input.runtimeHours)) summary.push(T.sum.runtime(String(input.runtimeHours)));
+  if (pos(input.autonomyDays)) summary.push(T.sum.autonomy(String(input.autonomyDays)));
   if (input.environment) {
     const t = num(input.tempMin) && num(input.tempMax) ? ` · ${input.tempMin}…${input.tempMax} °C` : "";
-    summary.push(`Ortam: ${environmentLabels[input.environment]}${t}`);
+    summary.push(T.sum.env(`${T.env[input.environment]}${t}`));
   }
-  if (input.chargeSources.length) summary.push(`Şarj kaynağı: ${input.chargeSources.map((c) => chargeSourceLabels[c]).join(", ")}`);
+  if (input.chargeSources.length) summary.push(T.sum.charge(input.chargeSources.map((c) => T.charge[c]).join(", ")));
 
-  const equipment: CustomerReport["recommended"]["equipment"] = [
-    { name: "Batarya yönetim sistemi (BMS)", reason: "Hücre dengesi, akım ve sıcaklık koruması için her sistemde gereklidir." },
-    { name: "Koruma ve ayırma elemanları", reason: "Sigorta ve ana ayırıcı ile kısa devre ve bakım güvenliği sağlanır." },
-  ];
-  if (inv === "required") equipment.push({ name: "İnverter", reason: "AC (230 V) cihazları beslemek için DC gerilimi AC'ye dönüştürür." });
-  if (inv === "possible") equipment.push({ name: "İnverter (gerekebilir)", reason: "AC cihaz beslenecekse gereklidir; yük türü netleşince belirlenecek." });
-  if (input.chargeSources.includes("solar")) equipment.push({ name: "MPPT şarj kontrol cihazı", reason: "Güneş panellerinden bataryayı verimli ve güvenli şarj eder." });
-  if (input.chargeSources.includes("grid") || input.chargeSources.includes("generator")) equipment.push({ name: "Şarj cihazı", reason: "Şebeke veya jeneratörden kimyaya uygun şarj profili sağlar." });
-  if (input.chargeSources.includes("vehicle")) equipment.push({ name: "DC-DC şarj dönüştürücü", reason: "Araç alternatöründen kontrollü şarj için kullanılır." });
-  if (num(input.tempMin) && input.tempMin < 0) equipment.push({ name: "Isıtma / sıcaklık kontrollü şarj", reason: "Donma noktası altında güvenli şarj için gerekebilir." });
-  if (input.environment && input.environment !== "indoor") equipment.push({ name: "Ortama uygun muhafaza", reason: "Toz, nem ve titreşime karşı uygun koruma sınıfı seçilir." });
-  equipment.push({ name: "İzleme (ekran veya uygulama)", reason: "Şarj durumu ve sistem sağlığını takip etmeyi sağlar." });
+  const eq = (k: keyof EngineText["eq"]) => ({ name: T.eq[k][0], reason: T.eq[k][1] });
+  const equipment: CustomerReport["recommended"]["equipment"] = [eq("bms"), eq("protect")];
+  if (inv === "required") equipment.push(eq("inverter"));
+  if (inv === "possible") equipment.push(eq("inverterMaybe"));
+  if (input.chargeSources.includes("solar")) equipment.push(eq("mppt"));
+  if (input.chargeSources.includes("grid") || input.chargeSources.includes("generator")) equipment.push(eq("charger"));
+  if (input.chargeSources.includes("vehicle")) equipment.push(eq("dcdc"));
+  if (num(input.tempMin) && input.tempMin < 0) equipment.push(eq("heat"));
+  if (input.environment && input.environment !== "indoor") equipment.push(eq("enclosure"));
+  equipment.push(eq("monitor"));
 
   const rationale: string[] = [chem.note, voltage.note];
   if (usableWh && lowWh && highWh) {
-    rationale.push(`Yüklerin ihtiyacı olan ${fmtWh(needWh as number)}, dönüşüm kayıpları${tf < 1 ? " ve düşük sıcaklık" : ""} hesaba katılarak bataryadan çekilmesi gereken ${fmtWh(usableWh)} kullanılabilir enerjiye çevrilmiştir.`);
-    rationale.push(dodRange.fromProduct
-      ? `Nominal kapasite, seçilen ürünün beyan ettiği ${pct(dodRange.low)} kullanılabilir oranla hesaplanmıştır.`
-      : `Ürün henüz seçilmediği için nominal kapasite tek bir değer yerine aralık olarak verilmiştir: kullanılabilir/nominal oranı ${pct(dodRange.high)} olan bir ürün için alt, ${pct(dodRange.low)} olan bir ürün için üst değer geçerlidir.`);
+    rationale.push(T.why.energy(WH(needWh as number), tf < 1, WH(usableWh)));
+    rationale.push(dodRange.fromProduct ? T.why.product(P(dodRange.low)) : T.why.range(P(dodRange.high), P(dodRange.low)));
   }
-  if (runtimeWh && dailyBasedWh) rationale.push("Çalışma süresi ve günlük tüketimden hesaplanan ihtiyaçlardan büyük olanı esas alınmıştır.");
+  if (runtimeWh && dailyBasedWh) rationale.push(T.why.max);
 
   const assumptionSources: CustomerReport["assumptionSources"] = [
     dodRange.fromProduct && A.productUsableFraction
-      ? { label: "Kullanılabilir / nominal oranı", value: pct(dodRange.low), status: A.productUsableFraction.status, source: A.productUsableFraction.source }
-      : { label: "Kullanılabilir / nominal oranı (DoD)", value: `${pct(dodRange.low)} – ${pct(dodRange.high)}`, status: "kaynaklı", source: `${A.designDod.conservative.source}; ${A.designDod.typical.source}` },
-    { label: "Batarya deşarj verimi", value: pct(etaBatt), status: A.batteryDischargeEfficiency.status, source: A.batteryDischargeEfficiency.source },
-    { label: "DC dağıtım verimi", value: pct(etaWire), status: A.dcWiringEfficiency.status, source: A.dcWiringEfficiency.source },
+      ? { label: T.asrc.dodProduct, value: P(dodRange.low), status: A.productUsableFraction.status, source: locale === "tr" ? A.productUsableFraction.source : T.src.product }
+      : { label: T.asrc.dod, value: `${P(dodRange.low)} – ${P(dodRange.high)}`, status: "kaynaklı", source: locale === "tr" ? `${A.designDod.conservative.source}; ${A.designDod.typical.source}` : T.src.dod },
+    { label: T.asrc.battEff, value: P(etaBatt), status: A.batteryDischargeEfficiency.status, source: locale === "tr" ? A.batteryDischargeEfficiency.source : T.src.battEff },
+    { label: T.asrc.dcEff, value: P(etaWire), status: A.dcWiringEfficiency.status, source: locale === "tr" ? A.dcWiringEfficiency.source : T.src.dcEff },
   ];
-  if (inv !== "none") assumptionSources.push({ label: "İnverter verimi", value: pct(etaInv), status: A.inverterEfficiency.status, source: A.inverterEfficiency.source });
-  if (tf < 1) assumptionSources.push({ label: "Düşük sıcaklık katsayısı", value: String(tf).replace(".", ","), status: A.temperatureFactor.status, source: A.temperatureFactor.source });
-  if (loads.peakEstimated) assumptionSources.push({ label: "Tepe güç tahmini", value: `sürekli × ${String(A.defaultPeakFactor.value).replace(".", ",")}`, status: A.defaultPeakFactor.status, source: A.defaultPeakFactor.source });
-  if (inverter && inverter.basis !== "missing") assumptionSources.push({ label: "İnverter sürekli güç payı", value: `%${Math.round((INVERTER_CONTINUOUS_MARGIN - 1) * 100)}`, status: "geçici varsayım", source: "Eşzamanlılık ve sürekli çalışma koşulları netleşince inverter veri sayfasıyla belirlenecek" });
+  if (inv !== "none") assumptionSources.push({ label: T.asrc.invEff, value: P(etaInv), status: A.inverterEfficiency.status, source: locale === "tr" ? A.inverterEfficiency.source : T.src.invEff });
+  if (tf < 1) assumptionSources.push({ label: T.asrc.tempK, value: dec(tf, locale), status: A.temperatureFactor.status, source: locale === "tr" ? A.temperatureFactor.source : T.src.temp });
+  if (loads.peakEstimated) assumptionSources.push({ label: T.asrc.peakEst, value: T.asrc.peakEstVal(dec(A.defaultPeakFactor.value, locale)), status: A.defaultPeakFactor.status, source: locale === "tr" ? A.defaultPeakFactor.source : T.src.peak });
+  if (inverter && inverter.basis !== "missing") assumptionSources.push({ label: T.asrc.invMargin, value: P(INVERTER_CONTINUOUS_MARGIN - 1), status: "geçici varsayım", source: T.asrc.invMarginSrc });
 
   const assumptions: string[] = [
-    "Nominal kapasite, kullanılabilir enerji ve deşarj derinliği (DoD) ayrı ayrı hesaplanmıştır; verim kayıpları DoD'ye dahil değildir.",
-    `Toplam deşarj yolu verimi: ${pct(eff)} (batarya ${pct(etaBatt)} × DC dağıtım ${pct(etaWire)}${inv !== "none" ? ` × inverter ${pct(etaInv)}` : ""})`,
-    aging === 1 ? "Yaşlanma ve gelecekteki yük artışı payı eklenmemiştir; mühendis değerlendirmesinde belirlenecektir." : `Yaşlanma / büyüme payı: ×${aging}`,
+    T.asm.separate,
+    T.asm.eff(P(eff), P(etaBatt), P(etaWire), inv !== "none" ? P(etaInv) : null),
+    aging === 1 ? T.asm.noAging : T.asm.aging(String(aging)),
   ];
-  if (input.loadMode === "list") assumptions.push("Listelenen yüklerin aynı anda çalışabileceği varsayılmıştır.");
-  if (!pos(input.autonomyDays) && loads.dailyWh) assumptions.push("Otonomi belirtilmediği için 1 gün varsayılmıştır.");
-  if (inv === "possible") assumptions.push("AC yük durumu belirsiz olduğu için inverter kayıpları hesaba katılmıştır.");
+  if (input.loadMode === "list") assumptions.push(T.asm.simultaneous);
+  if (!pos(input.autonomyDays) && loads.dailyWh) assumptions.push(T.asm.autonomy1);
+  if (inv === "possible") assumptions.push(T.asm.invLoss);
 
   const toVerify = issues.filter((i) => i.level !== "review").map((i) => i.message);
-  if (!dodRange.fromProduct) toVerify.push("Seçilecek ürünün veri sayfasındaki kullanılabilir enerji ve garanti koşullarındaki DoD sınırı ile nominal kapasite kesinleştirilecektir.");
-  toVerify.push("Hücre seçimi, paket dizilimi ve koruma elemanları mühendislik ekibince belirlenecektir.");
-  if (!ASSUMPTIONS_APPROVED) toVerify.push("“Geçici varsayım” olarak işaretli değerler şirket mühendislik onayı sürecindedir.");
+  if (!dodRange.fromProduct) toVerify.push(T.verify.product);
+  toVerify.push(T.verify.cells);
+  if (!ASSUMPTIONS_APPROVED) toVerify.push(T.verify.provisional);
 
   const customer: CustomerReport = {
     generatedAt: now.toISOString(),
@@ -265,14 +267,12 @@ export function analyzeProject(input: ProjectInput, now = new Date()): AnalysisR
       technologyNote: chem.note,
       voltage: voltage.label,
       voltageNote: voltage.note,
-      usableEnergy: usableWh ? fmtWh(usableWh) : "Bilgiler tamamlanınca hesaplanacak",
-      capacityRange: lowWh && highWh ? (Math.abs(highWh - lowWh) < 1 ? fmtWh(lowWh) : `${fmtWh(lowWh)} – ${fmtWh(highWh)}`) : "Bilgiler tamamlanınca hesaplanacak",
+      usableEnergy: usableWh ? WH(usableWh) : T.rec.pending,
+      capacityRange: lowWh && highWh ? (Math.abs(highWh - lowWh) < 1 ? WH(lowWh) : `${WH(lowWh)} – ${WH(highWh)}`) : T.rec.pending,
       capacityNote: lowWh && highWh
-        ? `Nominal (etiket) kapasite${voltage.value ? `; ${voltage.label} sistemde yaklaşık ${Math.ceil(lowWh / voltage.value)}–${Math.ceil(highWh / voltage.value)} Ah` : ""}. Kesin değer seçilecek ürünün kullanılabilir enerji beyanına bağlıdır.`
-        : "Nominal kapasite, yük ve süre bilgisi tamamlanınca hesaplanır.",
-      powerNote: loads.continuousW
-        ? `Sistem yaklaşık ${fmtW(loads.continuousW)} sürekli${loads.peakW ? ` ve ${loads.peakEstimated ? "tahmini " : ""}${fmtW(loads.peakW)} tepe` : ""} gücü karşılayacak şekilde değerlendirilmelidir.`
-        : "Eşzamanlı güç bilgisi verilmedi; sürekli ve tepe güç mühendis görüşmesinde netleştirilecek.",
+        ? T.rec.capNote(voltage.value ? T.rec.ahRange(voltage.label, String(Math.ceil(lowWh / voltage.value)), String(Math.ceil(highWh / voltage.value))) : null)
+        : T.rec.capPending,
+      powerNote: loads.continuousW ? T.rec.power(W(loads.continuousW), loads.peakW ? W(loads.peakW) : null, loads.peakEstimated) : T.rec.powerPending,
       inverter,
       equipment,
     },
@@ -281,8 +281,7 @@ export function analyzeProject(input: ProjectInput, now = new Date()): AnalysisR
     assumptionSources,
     toVerify,
     engineerReviewRequired,
-    disclaimer:
-      "Bu sonuç, girdiğiniz bilgilere dayanan bir ön değerlendirmedir; kesin bir mühendislik tasarımı değildir. Kapasite, gerilim, akım ve güvenlik değerleri üretim öncesinde Eisen Energy mühendisleri tarafından doğrulanır.",
+    disclaimer: T.disclaimer,
   };
 
   // ── Şirket içi mühendislik raporu (müşteriye gösterilmez) ──

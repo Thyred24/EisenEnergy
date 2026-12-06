@@ -2,23 +2,30 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import nodemailer, { type Transporter } from "nodemailer";
-import type { Mailer } from "../services/deps";
+import type { Mailer, MailResult } from "../services/deps";
+import type { MailMessage } from "./templates";
 
 /**
- * Sunucu tarafı SMTP göndericisi (nodemailer).
- * Kimlik bilgileri YALNIZCA ortam değişkenlerinden okunur; kaynak koda veya tarayıcıya gitmez.
+ * Sunucu tarafı e-posta göndericisi. Kimlik bilgileri YALNIZCA ortam değişkenlerinden okunur;
+ * kaynak koda, tarayıcıya veya loglara gitmez. İki gerçek teslim yolu desteklenir:
  *
- *  SMTP_HOST, SMTP_PORT, SMTP_SECURE ("true" = 465/TLS), SMTP_USER, SMTP_PASS, MAIL_FROM
+ *  1) SMTP (nodemailer)  — SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, MAIL_FROM
+ *  2) HTTP API (isteğe bağlı) — EMAIL_PROVIDER=resend, RESEND_API_KEY, MAIL_FROM
+ *     Vercel gibi sunucusuz ortamlarda HTTP API, SMTP bağlantısından daha uygundur
+ *     (bkz. docs/EPOSTA_KURULUM.md ve README kaynakları). Sağlayıcı seçilmeden kullanılmaz.
  *
- * SMTP tanımlı değilse:
- *  - EMAIL_TEST_MODE=1 → nodemailer JSON aktarımı: ileti oluşturulur ama GÖNDERİLMEZ,
- *    DATA_DIR/outbox klasörüne yazılır ve kayıtlara "test" olarak geçer (yerel deneme için).
- *  - aksi hâlde → hiçbir şey gönderilmez, kayıtlara "not_configured" olarak geçer.
+ * Hiçbiri tanımlı değilse:
+ *  - EMAIL_TEST_MODE=1 → ileti oluşturulur ama GÖNDERİLMEZ; DATA_DIR/outbox klasörüne
+ *    (sahte posta kutusu) yazılır ve kayıtlara "test" olarak geçer. Yalnızca yerel deneme içindir.
+ *  - aksi hâlde → hiçbir şey gönderilmez, kayıtlara "not_configured" olarak geçer ve arayüz
+ *    e-posta gönderilmiş gibi DAVRANMAZ.
  */
-export type EmailMode = "smtp" | "test" | "off";
+export type EmailMode = "smtp" | "resend" | "test" | "off";
 
 export function emailMode(): EmailMode {
-  if (process.env.SMTP_HOST && process.env.MAIL_FROM) return "smtp";
+  const from = process.env.MAIL_FROM;
+  if (process.env.EMAIL_PROVIDER === "resend" && process.env.RESEND_API_KEY && from) return "resend";
+  if (process.env.SMTP_HOST && from) return "smtp";
   if (process.env.EMAIL_TEST_MODE === "1") return "test";
   return "off";
 }
@@ -31,6 +38,8 @@ function smtpTransport() {
       host: process.env.SMTP_HOST,
       port,
       secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465,
+      // 587'de STARTTLS zorunlu tutulur; şifrelenmemiş bağlantıya düşülmez
+      requireTLS: port === 587,
       auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
       // Şablonlar yalnızca metin içerir; dosya/URL eki okunmasına izin verilmez
       disableFileAccess: true,
@@ -47,19 +56,41 @@ const testTransport = nodemailer.createTransport({ jsonTransport: true, disableF
 
 const clean = (s: string) => s.replace(/[\r\n]/g, " ").trim();
 
+/** Resend HTTP API (https://resend.com/docs/api-reference/emails/send-email) */
+async function sendViaResend(m: MailMessage, from: string): Promise<MailResult> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" };
+  // Aynı ileti yeniden denenirse sağlayıcı ikinci kez göndermez (24 saat)
+  if (m.idempotencyKey) headers["Idempotency-Key"] = m.idempotencyKey.slice(0, 256);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12_000);
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers,
+      signal: ctrl.signal,
+      body: JSON.stringify({ from, to: [clean(m.to)], subject: clean(m.subject), html: m.html, text: m.text, reply_to: m.replyTo ? clean(m.replyTo) : undefined }),
+    });
+    if (res.ok) return { status: "sent" };
+    // Yanıt gövdesi loglanmaz (adres vb. içerebilir); yalnızca durum kodu
+    console.error(`[email] HTTP API gönderimi başarısız (HTTP ${res.status})`);
+    return { status: "failed", error: `API hatası (HTTP ${res.status})` };
+  } catch (e) {
+    console.error("[email] HTTP API isteği başarısız:", (e as Error).name);
+    return { status: "failed", error: "API bağlantı hatası" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const smtpMailer: Mailer = {
-  get configured() { return emailMode() === "smtp"; },
+  get configured() { const m = emailMode(); return m === "smtp" || m === "resend"; },
+  get canDeliver() { return emailMode() !== "off"; },
   async send(m) {
     const mode = emailMode();
     if (mode === "off") return { status: "not_configured" };
-    const message = {
-      from: mode === "smtp" ? clean(process.env.MAIL_FROM as string) : "Eisen Energy <test@localhost>",
-      to: clean(m.to),
-      replyTo: m.replyTo ? clean(m.replyTo) : undefined,
-      subject: clean(m.subject),
-      text: m.text,
-      html: m.html,
-    };
+    const from = mode === "test" ? "Eisen Energy <test@localhost.invalid>" : clean(process.env.MAIL_FROM as string);
+    if (mode === "resend") return sendViaResend(m, from);
+    const message = { from, to: clean(m.to), replyTo: m.replyTo ? clean(m.replyTo) : undefined, subject: clean(m.subject), text: m.text, html: m.html };
     try {
       if (mode === "test") {
         const info = await testTransport.sendMail(message);
@@ -71,9 +102,10 @@ export const smtpMailer: Mailer = {
       await smtpTransport().sendMail(message);
       return { status: "sent" };
     } catch (e) {
-      // Ayrıntılı hata sunucu günlüğüne; panele kısa ve gizli bilgi içermeyen mesaj
-      console.error("[email] gönderim başarısız:", e);
-      const code = (e as { code?: string }).code;
+      // Sunucu günlüğüne yalnızca hata kodu/türü yazılır (ileti içeriği veya kimlik bilgisi değil)
+      const code = (e as { code?: string; responseCode?: number }).code;
+      const rc = (e as { responseCode?: number }).responseCode;
+      console.error(`[email] SMTP gönderimi başarısız: ${code ?? (e as Error).name}${rc ? ` (${rc})` : ""}`);
       return { status: "failed", error: code ? `SMTP hatası (${code})` : "SMTP gönderim hatası" };
     }
   },

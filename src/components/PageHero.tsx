@@ -1,15 +1,17 @@
-import Link from "next/link";
+"use client";
 import type { ReactNode } from "react";
+import { Link, useI18n } from "@/i18n/client";
 
 export function PageHero({ eyebrow, title, lead, crumbs, children }: {
   eyebrow: string; title: ReactNode; lead?: ReactNode; crumbs?: { href?: string; label: string }[]; children?: ReactNode;
 }) {
+  const { m } = useI18n();
   return (
     <section className="page-hero">
       <div className="container hero-load">
         {crumbs && (
-          <nav className="crumbs" aria-label="Sayfa konumu">
-            <Link href="/">Ana sayfa</Link>
+          <nav className="crumbs" aria-label={m.common.breadcrumb}>
+            <Link href="/">{m.common.home}</Link>
             {crumbs.map((c) => (
               <span key={c.label} className="row" style={{ gap: 8 }}>
                 <span aria-hidden="true">/</span>
@@ -27,6 +29,7 @@ export function PageHero({ eyebrow, title, lead, crumbs, children }: {
   );
 }
 
-export function Pending({ children = "Doğrulanmış içerik bekleniyor" }: { children?: ReactNode }) {
-  return <span className="pending">● {children}</span>;
+export function Pending({ children }: { children?: ReactNode }) {
+  const { m } = useI18n();
+  return <span className="pending">● {children ?? m.common.pendingDefault}</span>;
 }

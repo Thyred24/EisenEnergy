@@ -1,5 +1,6 @@
 import type { ProjectInput, CustomerReport, CompanyReport } from "../sizing/types";
 import type { StockStatus, Pricing } from "@/content/products";
+import type { Locale } from "@/i18n/config";
 
 export const projectStatuses = [
   { value: "new", label: "Yeni" },
@@ -45,7 +46,12 @@ export const paymentStatuses = [
 ] as const;
 export type PaymentStatus = (typeof paymentStatuses)[number]["value"];
 
-export interface HistoryEntry { at: string; by: string; action: string }
+/**
+ * Geçmiş kaydı. `action` Türkçe açıklamadır (yönetim paneli); `code` dil bağımsız
+ * olay anahtarıdır — müşteriye açık ekranlar (sipariş takibi) metni bu anahtardan
+ * kendi dilinde üretir. `public` yalnızca müşteriye gösterilebilecek olayları işaretler.
+ */
+export interface HistoryEntry { at: string; by: string; action: string; code?: string; value?: string; public?: boolean }
 export interface InternalNote { id: string; at: string; author: string; text: string }
 
 export interface ContactInfo {
@@ -73,8 +79,48 @@ export interface ProjectRecord {
   trackingHash?: string;
   /** Müşteriye yansıyan durum geçmişi (yalnızca durum ve zaman) */
   statusLog?: { at: string; status: ProjectStatus }[];
+  /** Müşterinin arayüz dili: müşteri e-postaları bu dilde gönderilir */
+  locale?: Locale;
+  /** İstemcinin oluşturduğu tek kullanımlık gönderim kimliği — mükerrer talep önler */
+  submissionId?: string;
+  /**
+   * E-posta adresi doğrulaması (müşteri hesabı DEĞİLDİR; yalnızca bu talepteki adresin
+   * sahibine ulaşılabildiğini gösterir). "verified" yalnızca doğru kod girildiğinde yazılır.
+   */
+  emailVerification?: EmailVerificationState;
   notes: InternalNote[];
   history: HistoryEntry[];
+}
+
+export type EmailVerificationStatus = "pending" | "verified" | "send_failed" | "not_configured";
+export interface EmailVerificationState {
+  status: EmailVerificationStatus;
+  /** Kodun gönderildiği kanal: gerçek gönderim mi, test (outbox) mı */
+  delivery?: "sent" | "test";
+  verifiedAt?: string;
+  lastSentAt?: string;
+}
+
+/**
+ * Doğrulama kodu kaydı. Kodun KENDİSİ saklanmaz: yalnızca sunucu sırrıyla HMAC-SHA256
+ * özeti tutulur. Kayıt projeye bağlıdır; müşteri hesabı veya oturumu oluşturmaz.
+ */
+export interface EmailVerificationRecord {
+  id: string;
+  projectId: string;
+  /** E-posta adresinin HMAC özeti (gönderim sıklığı sınırı için; adresin kendisi değil) */
+  emailHash: string;
+  codeHash: string;
+  createdAt: string;
+  expiresAt: string;
+  /** Mevcut kod için yanlış deneme sayısı */
+  attempts: number;
+  /** Bu doğrulama için gönderilen toplam kod sayısı */
+  sends: number;
+  /** Gönderim zamanları (sıklık sınırı için) */
+  sentAt: string[];
+  consumedAt?: string;
+  lastStatus: "sent" | "test" | "failed" | "not_configured";
 }
 
 export interface Address {
@@ -115,6 +161,8 @@ export interface OrderRecord {
   shippingAddress: Address;
   billingAddress: Address;
   customerNote?: string;
+  /** Müşterinin arayüz dili: müşteri e-postaları bu dilde gönderilir */
+  locale?: Locale;
   notes: InternalNote[];
   history: HistoryEntry[];
 }
@@ -156,6 +204,7 @@ export interface Collections {
   productOverrides: ProductOverride;
   emailLog: EmailLogEntry;
   audit: AuditEntry;
+  verifications: EmailVerificationRecord;
 }
 export type CollectionName = keyof Collections;
 
