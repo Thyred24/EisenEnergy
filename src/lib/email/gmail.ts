@@ -63,6 +63,7 @@ function buildRaw(m: MailMessage) {
 
 export const gmailMailer: Mailer = {
   get configured() { return gmailConfigured(); },
+  get canDeliver() { return gmailConfigured(); },
   async send(m) {
     if (!gmailConfigured()) return { status: "not_configured" };
     try {
