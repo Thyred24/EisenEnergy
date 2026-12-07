@@ -1,5 +1,5 @@
 "use client";
-import type { CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useI18n } from "@/i18n/client";
 
 /**
@@ -25,6 +25,23 @@ export function HeroVisual() {
   const { m } = useI18n();
   const t = m.home;
   const modules = [0, 1, 2];
+  // Kart genişlikleri: metin uzunluğu ölçülür; sağ kart sağ kenara, alt kart sola sabitlenir
+  const socLabel = useRef<SVGTextElement>(null);
+  const socText = useRef<SVGTextElement>(null);
+  const custA = useRef<SVGTextElement>(null);
+  const custB = useRef<SVGTextElement>(null);
+  const [socW, setSocW] = useState(176);
+  const [custW, setCustW] = useState(200);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const w = (r: RefObject<SVGTextElement | null>) => { try { return r.current?.getComputedTextLength() ?? 0; } catch { return 0; } };
+      setSocW(Math.min(240, Math.max(176, Math.ceil(Math.max(w(socLabel), w(socText)) + 36))));
+      setCustW(Math.min(360, Math.max(200, Math.ceil(Math.max(w(custA), w(custB)) + 52))));
+    };
+    measure();
+    document.fonts?.ready.then(measure).catch(() => undefined);
+  }, [t.hvSoc, t.hvBalance, t.hvCustom, t.hvVerified]);
+  const socX = 568 - socW;
   return (
     <svg viewBox="0 0 600 560" role="img" aria-label={t.heroVisualAria}>
       <defs>
@@ -118,19 +135,20 @@ export function HeroVisual() {
         <text y="42" textAnchor="middle" fill="#8e98a3" fontSize="10.5" letterSpacing="2.4" fontFamily="var(--font-plex-mono), monospace">{t.hvLoad}</text>
       </g>
 
-      {/* Bilgi kartları */}
+      {/* Bilgi kartları — genişlik metne göre ölçülür (dil değişince taşmaz) */}
       <g className="hv-float" style={{ transformBox: "fill-box" }}>
-        <rect x="392" y="52" width="176" height="74" rx="14" fill="rgba(26,29,34,.92)" stroke="rgba(126,196,155,.3)" />
-        <text x="410" y="78" fill="#8e98a3" fontSize="9.5" letterSpacing="2" fontFamily="var(--font-plex-mono), monospace">{t.hvSoc}</text>
-        <rect x="410" y="92" width="140" height="8" rx="4" fill="rgba(255,255,255,.07)" />
-        <rect x="410" y="92" width="140" height="8" rx="4" fill="#6fcf97" className="hv-level" />
-        <text x="410" y="116" fill="#a2abb5" fontSize="10" fontFamily="var(--font-plex), sans-serif">{t.hvBalance}</text>
+        <rect x={socX} y="52" width={socW} height="74" rx="14" fill="rgba(26,29,34,.92)" stroke="rgba(126,196,155,.3)" />
+        <text ref={socLabel} x={socX + 18} y="78" fill="#8e98a3" fontSize="9.5" letterSpacing="2" fontFamily="var(--font-plex-mono), monospace">{t.hvSoc}</text>
+        <rect x={socX + 18} y="92" width={socW - 36} height="8" rx="4" fill="rgba(255,255,255,.07)" />
+        <rect x={socX + 18} y="92" width={socW - 36} height="8" rx="4" fill="#6fcf97" className="hv-level" />
+        <text ref={socText} x={socX + 18} y="116" fill="#a2abb5" fontSize="10" fontFamily="var(--font-plex), sans-serif">{t.hvBalance}</text>
       </g>
       <g className="hv-float hv-float--b" style={{ transformBox: "fill-box" }}>
-        <rect x="216" y="468" width="200" height="54" rx="14" fill="rgba(26,29,34,.92)" stroke="rgba(126,196,155,.3)" />
-        <circle cx="238" cy="495" r="4" fill="#6fcf97" className="dot--pulse" />
-        <text x="252" y="491" fill="#e4e7eb" fontSize="12" fontWeight="600" fontFamily="var(--font-plex), sans-serif">{t.hvCustom}</text>
-        <text x="252" y="508" fill="#828c97" fontSize="10" fontFamily="var(--font-plex), sans-serif">{t.hvVerified}</text>
+        <rect x="216" y="468" width={custW} height="54" rx="14" fill="rgba(26,29,34,.92)" stroke="rgba(126,196,155,.3)" />
+        {/* Sabit durum noktası: metin bloğunun dikey ortasında, animasyonsuz */}
+        <circle cx="236" cy="495" r="4" fill="#6fcf97" />
+        <text ref={custA} x="250" y="491" fill="#e4e7eb" fontSize="12" fontWeight="600" fontFamily="var(--font-plex), sans-serif">{t.hvCustom}</text>
+        <text ref={custB} x="250" y="508" fill="#828c97" fontSize="10" fontFamily="var(--font-plex), sans-serif">{t.hvVerified}</text>
       </g>
     </svg>
   );

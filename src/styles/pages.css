@@ -19,31 +19,23 @@
 /*
  * Hero dar alan düzeni — ekran genişliğine değil, hero'nun KENDİ genişliğine bağlı
  * (container query). İki sütuna yer kalmadığında içerik alt alta dizilir, animasyonlu
- * görsel tamamen kaldırılır (display:none → animasyonlar çalışmaz) ve yerine sabit,
- * hareketsiz bir arka plan gösterilir. JS gözlemcisi (data-stacked) yakınlaştırma gibi
+ * görsel tamamen kaldırılır (display:none → animasyonlar çalışmaz); yalnızca sayfa arka planı görünür. JS gözlemcisi (data-stacked) yakınlaştırma gibi
  * diğer dikey yerleşim durumlarını da aynı sabit duruma geçirir.
  */
 .hero-shell { position: relative; container-type: inline-size; container-name: hero; }
-.hero-static {
-  display: none; position: absolute; inset: -40px -16px; z-index: 0; pointer-events: none; border-radius: var(--radius-xl);
-  background:
-    radial-gradient(60% 55% at 85% 20%, rgba(111, 207, 151, 0.16), transparent 70%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='240' viewBox='0 0 360 240' fill='none' stroke='%237ec49b' stroke-opacity='.22' stroke-width='1.2'%3E%3Cpath d='M0 40h90l20 20h80M0 120h40l20-20h110l20 20h170M60 240v-50l20-20h120M200 0v30l20 20h140M260 240v-40l20-20h80'/%3E%3Cg fill='%237ec49b' fill-opacity='.45' stroke='none'%3E%3Ccircle cx='190' cy='60' r='2.5'/%3E%3Ccircle cx='170' cy='100' r='2.5'/%3E%3Ccircle cx='200' cy='170' r='2.5'/%3E%3Ccircle cx='220' cy='50' r='2.5'/%3E%3Ccircle cx='280' cy='180' r='2.5'/%3E%3C/g%3E%3C/svg%3E") right top / 360px 240px no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
-}
 .hero-grid, .hero-copy { position: relative; z-index: 1; }
-.hero-copy .display { overflow-wrap: break-word; }
+/* Başlık, en uzun sözcük (--hero-fit karakter) metin sütununa sığacak şekilde küçülür:
+   Almanca "Energiespeicherung," gibi uzun sözcükler satır ortasından kırılmaz. */
+.hero-copy { container-type: inline-size; }
+.hero-copy .display { overflow-wrap: normal; font-size: min(clamp(2.3rem, min(4.5vw, 8vh), 4.3rem), calc(100cqi / (var(--hero-fit, 12) * 0.6))); }
 
 @container hero (max-width: 860px) {
   .hero-grid { grid-template-columns: minmax(0, 1fr); }
   .hero-visual { display: none; }
-  .hero-static { display: block; }
-  .hero-copy .display { font-size: clamp(2.2rem, 9cqi, 3.4rem); }
+  .hero-copy .display { font-size: min(clamp(2rem, 9cqi, 3.4rem), calc(100cqi / (var(--hero-fit, 12) * 0.6))); }
 }
 .hero[data-stacked="true"] .hero-grid { grid-template-columns: minmax(0, 1fr); }
 .hero[data-stacked="true"] .hero-visual { display: none; }
-.hero[data-stacked="true"] .hero-static { display: block; }
 
 @media (max-width: 960px) {
   .hero { min-height: 0; padding-top: calc(var(--header-h) + 28px); }
@@ -148,8 +140,11 @@
 .product-body h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .product-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .product-meta span { font-family: var(--font-mono); font-size: .72rem; color: var(--text-dim); padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.04); border: 1px solid var(--line-soft); }
-.product-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line-soft); }
-.product-foot .btn { position: relative; z-index: 2; }
+.product-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.product-foot > :first-child { flex: 1 1 auto; min-width: 0; }
+.product-foot .btn { position: relative; z-index: 2; flex: 0 0 auto; white-space: nowrap; margin-left: auto; }
+.product-foot .price { white-space: nowrap; }
+.product-foot .price small { white-space: normal; }
 .price { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; color: var(--text-strong); }
 .price small { display: block; font-family: var(--font-body); font-size: .7rem; font-weight: 500; color: var(--amber); letter-spacing: .02em; }
 .stock { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; }

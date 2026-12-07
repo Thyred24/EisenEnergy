@@ -15,7 +15,7 @@ const d = (ms: number) => ({ ["--reveal-delay" as string]: `${ms}ms` }) as CSSPr
  * Hero düzen koruyucusu. Asıl yerleşim CSS kapsayıcı sorgusuyla (container query)
  * hero'nun kendi genişliğine göre değişir; bu gözlemci ek olarak içeriğin GERÇEKTEN
  * dikey yerleşime geçtiği durumları (ör. tarayıcı yakınlaştırması, büyük yazı tipi)
- * yakalar ve data-stacked ile animasyonlu görseli kapatıp sabit arka planı açar.
+ * yakalar ve data-stacked ile animasyonlu görseli kapatır (yalnızca sayfa arka planı kalır).
  */
 function useHeroStackGuard() {
   const ref = useRef<HTMLElement>(null);
@@ -51,11 +51,10 @@ export function HomeView({ featured }: { featured: CatalogProduct[] }) {
       {/* ── Açılış ── */}
       <section className="hero" ref={heroRef}>
         <div className="container hero-shell">
-          <div className="hero-static" aria-hidden="true" />
           <div className="hero-grid">
             <div className="hero-copy hero-load">
               <span className="eyebrow" lang="en">Advanced Lithium Energy</span>
-              <h1 className="display">
+              <h1 className="display" style={{ ["--hero-fit" as string]: Math.max(...`${t.heroTitleA} ${t.heroTitleB} ${t.heroTitleC}`.split(/\s+/).map((w) => w.length)) } as CSSProperties}>
                 <span className="metal">{t.heroTitleA}</span> <span className="accent">{t.heroTitleB}</span> <span className="metal">{t.heroTitleC}</span>
               </h1>
               <p className="lead">{t.heroLead}</p>

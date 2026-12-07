@@ -16,8 +16,11 @@
 .nav { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .nav-link {
   position: relative; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 13px; border-radius: 9px;
-  font-size: .92rem; font-weight: 500; color: var(--text-dim); transition: color .2s, background-color .2s;
+  font-size: .92rem; font-weight: 500; color: var(--text-dim); transition: color .2s, background-color .2s; white-space: nowrap;
 }
+/* Uzun menü metinleri (en/de) için sıkışma kademeleri: önce boşluk, sonra başlık CTA'sı */
+@media (max-width: 1360px) { .nav-link { padding: 0 10px; font-size: .9rem; } }
+@media (max-width: 1240px) { .header-actions .btn--cta { display: none; } }
 .nav-link:hover, .nav-link[aria-expanded="true"] { color: var(--text-strong); background: rgba(255,255,255,.04); }
 .nav-link[aria-current="page"] { color: var(--text-strong); }
 .nav-link[aria-current="page"]::after { content: ""; position: absolute; left: 13px; right: 13px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--green); box-shadow: 0 0 10px var(--green); }
@@ -96,7 +99,9 @@
 /* ── Dil seçici ───────────────────────────────────────────── */
 .lang { position: relative; }
 .lang-btn { width: auto; padding: 0 10px; gap: 6px; display: inline-flex; font-family: var(--font-mono); font-size: .78rem; letter-spacing: .06em; }
-.lang-btn svg { width: 17px; height: 17px; }
+.lang-btn { flex: 0 0 auto; white-space: nowrap; }
+.lang-btn svg { width: 17px; height: 17px; min-width: 17px; flex: 0 0 17px; }
+.header-actions > * { flex-shrink: 0; }
 .lang-list { position: absolute; right: 0; top: calc(100% + 8px); min-width: 180px; list-style: none; margin: 0; padding: 6px; border-radius: 12px; background: rgba(26,29,34,.97); border: 1px solid var(--line); box-shadow: var(--shadow-2); z-index: 70; }
 .lang-list a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; font-size: .9rem; color: var(--text-dim); }
 .lang-list a:hover, .lang-list a:focus-visible { background: var(--green-wash); color: var(--text-strong); }
