@@ -4,6 +4,7 @@ import { isEmail, isPhone, str, type FieldErrors } from "../validation";
 import { orderNewCompany, orderReceivedCustomer } from "../email/templates";
 import type { Address, OrderItem, OrderRecord } from "../store/types";
 import { deliver, msgs, type ServiceDeps } from "./deps";
+import { checkOrderVerification, orderVerificationEnabled } from "./orderVerification";
 import { fmt, type Locale } from "@/i18n/config";
 import { serverMessages } from "@/i18n/server-messages";
 import type { FormMsgsT } from "./_types";
@@ -58,6 +59,15 @@ export async function createOrder(deps: ServiceDeps, raw: unknown): Promise<Serv
   const { items, subtotal } = priced.data;
   if (Object.keys(errors).length) return { ok: false, status: 422, error: t.forms.checkFields, fieldErrors: errors };
 
+  // Ödeme öncesi e-posta doğrulaması: e-posta teslim yolu varsa ZORUNLU
+  const verifyOn = orderVerificationEnabled(deps);
+  let verificationId: string | undefined;
+  if (verifyOn) {
+    const v = await checkOrderVerification(deps, r.verificationId, customer.email);
+    if (!v.ok) return { ok: false, status: v.status, error: v.error, fieldErrors: { verification: v.error } };
+    verificationId = v.record.id;
+  }
+
   // Promosyon: kod istemciden gelir, indirim YALNIZCA sunucuda yeniden hesaplanır
   let discount = 0;
   let promoCode: string | undefined;
@@ -91,11 +101,15 @@ export async function createOrder(deps: ServiceDeps, raw: unknown): Promise<Serv
     shippingAddress,
     billingAddress,
     customerNote: str(r.customerNote, 1000),
+    emailVerification: verifyOn ? { status: "verified", verifiedAt: now } : { status: "not_configured" },
     notes: [],
     history: [{ at: now, by: "Sistem", action: deps.payment.mode === "test" ? "Sipariş test modunda oluşturuldu" : "Sipariş oluşturuldu, ödeme bekleniyor", code: deps.payment.mode === "test" ? "order.created_test" : "order.created", public: true }],
   };
   await deps.store.insert("orders", order);
-  await deliver(deps, orderReceivedCustomer(order));
+  // Doğrulama tek kullanımlık: aynı kodla ikinci sipariş oluşturulamaz
+  if (verificationId) await deps.store.update("verifications", (v) => v.id === verificationId, (v) => ({ ...v, usedAt: now, orderId: order.id }));
+  // "Siparişiniz alındı" yalnızca doğrulanmış adrese (yapılandırma yoksa zaten gönderilmez)
+  if (verifyOn) await deliver(deps, orderReceivedCustomer(order));
   for (const to of deps.notify.orders) await deliver(deps, orderNewCompany(order, to, deps.siteUrl));
   return { ok: true, data: { number: order.number, email: order.customer.email, paymentMode: order.paymentMode } };
 }

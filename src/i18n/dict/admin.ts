@@ -6,6 +6,8 @@ import { dict } from "../define";
  */
 export const admin = dict({
   tr: {
+    fbNotNotified: "Durum kaydedildi. Bu aşama için müşteriye e-posta gönderilmez (yalnızca: {list}).",
+    projectEmailRule: "Müşteriye e-posta yalnızca şu aşamalarda gider: İncelemede, Teklif gönderildi, Kabul edildi, Kapatıldı.",
     nav: { overview: "Genel bakış", projects: "Proje talepleri", orders: "Siparişler", products: "Ürün ve stok", messages: "Mesajlar", settings: "Ayarlar ve kayıtlar" },
     menu: "Yönetim menüsü", brand: "YÖNETİM", newCount: "{n} yeni", viewSite: "Siteyi görüntüle", logout: "Çıkış yap",
     roles: { admin: "Yönetici", engineer: "Mühendis", sales: "Satış" },
@@ -49,7 +51,7 @@ export const admin = dict({
     products: "Ürünler", oProduct: "Ürün", oUnit: "Birim", oQty: "Adet", oTotal: "Tutar", subtotal: "Ara toplam", promo: "Promosyon ({code})",
     delivery: "Teslimat", billing: "Fatura", taxId: "VKN/TCKN:", customerNote: "Müşteri notu", payment: "Ödeme",
     updateStatus: "Durum güncelle", fulfilment: "Hazırlık / teslimat", paymentStatus: "Ödeme durumu",
-    orderEmailHint: "Hazırlık/teslimat durumu değiştiğinde müşteriye kısa bir e-posta gönderilir. Not ve ödeme durumu değişiklikleri e-posta göndermez.",
+    orderEmailHint: "Durum Hazırlanıyor, Kargoya verildi, Teslim edildi veya İptal edildi olarak değiştiğinde müşteriye kısa bir e-posta gönderilir. Not ve ödeme durumu değişiklikleri e-posta göndermez.",
     catalog: "Katalog", productsInfo: "Fiyat, satış şekli, stok durumu ve yayın durumu buradan güncellenir. Ürün metinleri (tr/en/de), teknik tablolar ve yeni ürünler şimdilik src/content/products.ts dosyasından yönetilir; CMS/veritabanı bağlandığında bu ekrana taşınacaktır.",
     readOnly: "Mühendis rolüyle ürün bilgileri yalnızca görüntülenebilir.", sampleData: "örnek veri", approvedData: "onaylı veri", openPage: "sayfayı aç", unpublished: "Yayında değil",
     salesType: "Satış şekli", priced: "Fiyatlı", quote: "Teklif ile", price: "Fiyat", stock: "Stok", published: "Yayında", errorRetry: "Hata — tekrar dene",
@@ -61,6 +63,8 @@ export const admin = dict({
     flows: "Durum akışları", flowProject: "Proje:", flowOrder: "Sipariş:",
   },
   en: {
+    fbNotNotified: "Status saved. No customer email is sent for this stage (only: {list}).",
+    projectEmailRule: "Customer emails are sent only for: Under review, Quote sent, Accepted, Closed.",
     nav: { overview: "Overview", projects: "Project requests", orders: "Orders", products: "Products & stock", messages: "Messages", settings: "Settings & logs" },
     menu: "Admin menu", brand: "ADMIN", newCount: "{n} new", viewSite: "View site", logout: "Sign out",
     roles: { admin: "Administrator", engineer: "Engineer", sales: "Sales" },
@@ -104,7 +108,7 @@ export const admin = dict({
     products: "Products", oProduct: "Product", oUnit: "Unit", oQty: "Qty", oTotal: "Amount", subtotal: "Subtotal", promo: "Promotion ({code})",
     delivery: "Delivery", billing: "Billing", taxId: "Tax/ID no.:", customerNote: "Customer note", payment: "Payment",
     updateStatus: "Update status", fulfilment: "Fulfilment / delivery", paymentStatus: "Payment status",
-    orderEmailHint: "A short email is sent to the customer when the fulfilment status changes. Note and payment status changes do not send emails.",
+    orderEmailHint: "A short email is sent to the customer when the status changes to Preparing, Shipped, Delivered or Cancelled. Note and payment status changes do not send emails.",
     catalog: "Catalogue", productsInfo: "Price, sales type, stock and publication status are updated here. Product texts (tr/en/de), technical tables and new products are currently managed in src/content/products.ts; they will move to this screen once a CMS/database is connected.",
     readOnly: "With the engineer role, product information is read-only.", sampleData: "sample data", approvedData: "approved data", openPage: "open page", unpublished: "Unpublished",
     salesType: "Sales type", priced: "Priced", quote: "On quotation", price: "Price", stock: "Stock", published: "Published", errorRetry: "Error — retry",
@@ -116,6 +120,8 @@ export const admin = dict({
     flows: "Status flows", flowProject: "Project:", flowOrder: "Order:",
   },
   de: {
+    fbNotNotified: "Status gespeichert. Für diese Phase wird keine Kunden-E-Mail gesendet (nur: {list}).",
+    projectEmailRule: "Kunden-E-Mails werden nur gesendet bei: In Prüfung, Angebot versendet, Angenommen, Geschlossen.",
     nav: { overview: "Übersicht", projects: "Projektanfragen", orders: "Bestellungen", products: "Produkte & Bestand", messages: "Nachrichten", settings: "Einstellungen & Protokolle" },
     menu: "Verwaltungsmenü", brand: "VERWALTUNG", newCount: "{n} neu", viewSite: "Website ansehen", logout: "Abmelden",
     roles: { admin: "Administrator", engineer: "Ingenieur", sales: "Vertrieb" },
@@ -159,7 +165,7 @@ export const admin = dict({
     products: "Produkte", oProduct: "Produkt", oUnit: "Einzelpreis", oQty: "Anzahl", oTotal: "Betrag", subtotal: "Zwischensumme", promo: "Aktion ({code})",
     delivery: "Lieferung", billing: "Rechnung", taxId: "Steuer-/ID-Nr.:", customerNote: "Kundennotiz", payment: "Zahlung",
     updateStatus: "Status aktualisieren", fulfilment: "Bearbeitung / Lieferung", paymentStatus: "Zahlungsstatus",
-    orderEmailHint: "Bei Änderung des Bearbeitungsstatus erhält der Kunde eine kurze E-Mail. Notizen und Zahlungsstatus lösen keine E-Mail aus.",
+    orderEmailHint: "Bei Wechsel auf In Bearbeitung, Versandt, Zugestellt oder Storniert erhält der Kunde eine kurze E-Mail. Notizen und Zahlungsstatus lösen keine E-Mail aus.",
     catalog: "Katalog", productsInfo: "Preis, Verkaufsart, Bestand und Veröffentlichungsstatus werden hier aktualisiert. Produkttexte (tr/en/de), technische Tabellen und neue Produkte werden derzeit in src/content/products.ts gepflegt; nach Anbindung eines CMS/einer Datenbank wandern sie hierher.",
     readOnly: "Mit der Ingenieursrolle sind Produktdaten schreibgeschützt.", sampleData: "Beispieldaten", approvedData: "freigegebene Daten", openPage: "Seite öffnen", unpublished: "Nicht veröffentlicht",
     salesType: "Verkaufsart", priced: "Mit Preis", quote: "Auf Anfrage", price: "Preis", stock: "Bestand", published: "Veröffentlicht", errorRetry: "Fehler — erneut versuchen",

@@ -66,6 +66,22 @@ export function verificationCodeEmail(p0: Pick<ProjectRecord, "number" | "contac
   };
 }
 
+/** Sipariş öncesi doğrulama kodu (konuda kod yok; kayıtlara kod yazılmaz) */
+export function orderVerificationEmail(c: { email: string; name: string; locale?: Locale }, code: string, ttlMin: number, verificationId: string, sendNo: number): MailMessage {
+  const l = loc(c.locale);
+  const m = serverMessages(l).mail;
+  const hello = fmt(m.hello, { name: c.name || "" }).replace(/\s+,/, ",");
+  const body =
+    p(esc(hello)) + p(esc(m.orderCodeIntro)) +
+    `<p style="margin:8px 0 18px;font-family:Consolas,monospace;font-size:30px;letter-spacing:8px;font-weight:700">${esc(code)}</p>` +
+    p(esc(fmt(m.codeExpiry, { min: ttlMin }))) + p(muted(esc(m.codeIgnore))) + p(muted(esc(m.codeNever)));
+  return {
+    kind: "order.verification", to: c.email, subject: m.codeSubject, html: layout(m.codeTitle, body, l),
+    text: `${hello}\n${m.orderCodeIntro}\n\n${code}\n\n${fmt(m.codeExpiry, { min: ttlMin })}\n${m.codeIgnore}`,
+    idempotencyKey: `order-verify-${verificationId}-${sendNo}`,
+  };
+}
+
 /* ── Proje ─────────────────────────────────────────────────────── */
 
 /** Doğrulamadan SONRA gönderilen onay: proje numarası + takip numarası */
@@ -78,14 +94,16 @@ export function projectReceivedCustomer(p0: ProjectRecord, trackingCode: string,
     p(esc(fmt(m.hello, { name: p0.contact.name }))) +
     p(esc(fmt(m.projectReceived, { number: "" })) + `<strong>${esc(p0.number)}</strong>`) +
     p(`${esc(m.trackingLabel)} <strong style="font-family:monospace;letter-spacing:1px">${esc(trackingCode)}</strong><br>${muted(esc(m.trackingHint).replace("{link}", link))}`) +
-    p(esc(m.projectNext)) +
-    p(muted(`${esc(m.approach)} ${esc(p0.customerReport.recommended.technology)} · ${esc(p0.customerReport.recommended.voltage)} · ${esc(p0.customerReport.recommended.capacityRange)}`));
+    p(`<strong>${esc(m.summaryLabel)}</strong>`) +
+    `<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;line-height:1.6">${p0.customerReport.summary.slice(0, 5).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` +
+    p(`${esc(m.approach)} <strong>${esc(p0.customerReport.recommended.technology)} · ${esc(p0.customerReport.recommended.voltage)} · ${esc(p0.customerReport.recommended.capacityRange)}</strong>`) +
+    p(esc(m.projectNext));
   return {
     kind: "project.customer",
     to: p0.contact.email,
     subject: fmt(m.projectSubject, { number: p0.number }),
     html: layout(m.projectTitle, body, l),
-    text: `${fmt(m.hello, { name: p0.contact.name })}\n${fmt(m.projectReceived, { number: p0.number })}\n${m.trackingLabel} ${trackingCode} (${trackUrl})\n${m.projectNext}`,
+    text: `${fmt(m.hello, { name: p0.contact.name })}\n${fmt(m.projectReceived, { number: p0.number })}\n${m.trackingLabel} ${trackingCode} (${trackUrl})\n\n${m.summaryLabel}\n${p0.customerReport.summary.slice(0, 5).map((x) => `- ${x}`).join("\n")}\n${m.approach} ${p0.customerReport.recommended.technology} · ${p0.customerReport.recommended.voltage} · ${p0.customerReport.recommended.capacityRange}\n\n${m.projectNext}`,
     idempotencyKey: `project-received-${p0.id}`,
   };
 }

@@ -2,7 +2,7 @@
   "name": "eisen-energy-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Eisen Energy kurumsal site, e-ticaret ve ak\u0131ll\u0131 batarya proje olu\u015fturucu",
+  "description": "Eisen Energy kurumsal site, e-ticaret ve akıllı batarya proje oluşturucu",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "admin:hash": "node scripts/hash-password.mjs",
     "lint": "eslint .",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "email:test": "node scripts/smtp-test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/sora": "^5.3.0",

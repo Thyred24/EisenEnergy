@@ -10,7 +10,7 @@ async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
   const r = await updateOrder(getDeps(req), session, id, body);
-  return r ? NextResponse.json({ ok: true, statusChanged: r.statusChanged, email: r.email }) : NextResponse.json({ error: serverMessages(localeFromRequest(req)).api.notFound }, { status: 404 });
+  return r ? NextResponse.json({ ok: true, statusChanged: r.statusChanged, email: r.email, emailSkipped: r.emailSkipped }) : NextResponse.json({ error: serverMessages(localeFromRequest(req)).api.notFound }, { status: 404 });
 }
 
 export const PATCH = withErrors(handlePATCH);

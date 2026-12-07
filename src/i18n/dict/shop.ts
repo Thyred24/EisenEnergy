@@ -2,6 +2,10 @@ import { dict } from "../define";
 
 export const shop = dict({
   tr: {
+    ovStep: "Siparişi tamamlamadan önce e-posta adresinizi doğrulayacağız. Bu bir üyelik oluşturmaz.", ovSendCode: "Doğrulama kodu gönder", ovSending: "Kod gönderiliyor…",
+    ovTitle: "E-posta adresinizi doğrulayın", ovSent: "{email} adresine 6 haneli bir kod gönderdik. Kod {min} dakika geçerlidir.", ovTest: "Test modu: e-posta gerçek bir adrese gönderilmedi; kod sunucudaki .data/outbox klasörüne yazıldı.",
+    ovCode: "Doğrulama kodu", ovVerifyOrder: "Doğrula ve siparişi tamamla", ovVerifying: "Doğrulanıyor…", ovResend: "Yeni kod gönder", ovResendIn: "Yeni kod: {s} sn", ovChange: "E-posta adresini değiştir",
+    ovInvalid: "Lütfen e-postadaki 6 haneli kodu girin.", ovNoMail: "E-posta gelmediyse istenmeyen (spam) klasörünü kontrol edin.", ovVerified: "E-posta doğrulandı", ovNotConfigured: "E-posta doğrulaması yapılandırılmadığı için bu adım atlandı; sipariş onay e-postası gönderilmeyecek.",
     visualAlt: "Temsili ürün görseli", visualAltNamed: "{name} — temsili görsel",
     quote: "Teklif ile", quoteHint: "Projeye göre fiyatlandırılır", samplePrice: "Örnek fiyat · KDV durumu netleşecek",
     sampleProduct: "Örnek ürün", sampleProductData: "Örnek ürün verisi", quoteBadge: "Teklif",
@@ -62,6 +66,10 @@ export const shop = dict({
     step: "Adım {n}", products: "Ürünler", history: "Geçmiş",
   },
   en: {
+    ovStep: "We will verify your email address before completing the order. This does not create an account.", ovSendCode: "Send verification code", ovSending: "Sending code…",
+    ovTitle: "Verify your email address", ovSent: "We have sent a 6-digit code to {email}. The code is valid for {min} minutes.", ovTest: "Test mode: the email was not sent to a real address; the code was written to the .data/outbox folder on the server.",
+    ovCode: "Verification code", ovVerifyOrder: "Verify and complete order", ovVerifying: "Verifying…", ovResend: "Send new code", ovResendIn: "New code in {s} s", ovChange: "Change email address",
+    ovInvalid: "Please enter the 6-digit code from the email.", ovNoMail: "If the email has not arrived, check your spam folder.", ovVerified: "Email verified", ovNotConfigured: "Email verification is not configured, so this step was skipped; no order confirmation email will be sent.",
     visualAlt: "Illustrative product image", visualAltNamed: "{name} — illustrative image",
     quote: "On quotation", quoteHint: "Priced per project", samplePrice: "Sample price · VAT status to be confirmed",
     sampleProduct: "Sample product", sampleProductData: "Sample product data", quoteBadge: "Quote",
@@ -122,6 +130,10 @@ export const shop = dict({
     step: "Step {n}", products: "Products", history: "History",
   },
   de: {
+    ovStep: "Vor Abschluss der Bestellung bestätigen wir Ihre E-Mail-Adresse. Dabei wird kein Konto erstellt.", ovSendCode: "Bestätigungscode senden", ovSending: "Code wird gesendet…",
+    ovTitle: "Bestätigen Sie Ihre E-Mail-Adresse", ovSent: "Wir haben einen 6-stelligen Code an {email} gesendet. Der Code ist {min} Minuten gültig.", ovTest: "Testmodus: Die E-Mail wurde an keine echte Adresse gesendet; der Code wurde in den Ordner .data/outbox auf dem Server geschrieben.",
+    ovCode: "Bestätigungscode", ovVerifyOrder: "Bestätigen und Bestellung abschließen", ovVerifying: "Wird bestätigt…", ovResend: "Neuen Code senden", ovResendIn: "Neuer Code in {s} s", ovChange: "E-Mail-Adresse ändern",
+    ovInvalid: "Bitte geben Sie den 6-stelligen Code aus der E-Mail ein.", ovNoMail: "Falls keine E-Mail angekommen ist, prüfen Sie den Spam-Ordner.", ovVerified: "E-Mail bestätigt", ovNotConfigured: "Die E-Mail-Bestätigung ist nicht eingerichtet, daher wurde dieser Schritt übersprungen; es wird keine Bestellbestätigung per E-Mail gesendet.",
     visualAlt: "Symbolisches Produktbild", visualAltNamed: "{name} — Symbolbild",
     quote: "Auf Anfrage", quoteHint: "Preis je nach Projekt", samplePrice: "Beispielpreis · MwSt.-Status wird geklärt",
     sampleProduct: "Beispielprodukt", sampleProductData: "Beispiel-Produktdaten", quoteBadge: "Angebot",

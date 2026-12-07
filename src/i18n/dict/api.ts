@@ -3,6 +3,7 @@ import { dict } from "../define";
 /** Sunucu yanıt mesajları (API hataları ve bilgilendirmeler) */
 export const api = dict({
   tr: {
+    orderVerifyRequired: "Siparişi tamamlamak için önce e-posta adresinizi doğrulama koduyla onaylayın.", orderVerifyStale: "E-posta doğrulamanızın süresi doldu veya adres değişti. Lütfen yeni kod isteyin.",
     loginTooMany: "Çok fazla deneme. Lütfen 15 dakika sonra tekrar deneyin.", loginNotConfigured: "Yönetim girişi yapılandırılmadı (SESSION_SECRET).", loginWrong: "E-posta veya şifre hatalı.", notFound: "Kayıt bulunamadı.",
     paymentUnavailable: "Ödeme altyapısı henüz yapılandırılmadı. Lütfen daha sonra tekrar deneyin veya bizimle iletişime geçin.",
     quoteOnly: "{name} teklif ile satılmaktadır ve sepetten çıkarılmalıdır.",
@@ -33,6 +34,7 @@ export const api = dict({
     verifyNotConfigured: "E-posta gönderimi henüz yapılandırılmadığı için doğrulama kodu gönderilemiyor. Talebiniz kaydedildi; ekibimiz sizinle iletişime geçecektir.",
   },
   en: {
+    orderVerifyRequired: "Please confirm your email address with the verification code before completing the order.", orderVerifyStale: "Your email verification has expired or the address has changed. Please request a new code.",
     loginTooMany: "Too many attempts. Please try again in 15 minutes.", loginNotConfigured: "Admin login is not configured (SESSION_SECRET).", loginWrong: "Incorrect email or password.", notFound: "Record not found.",
     paymentUnavailable: "Payments have not been configured yet. Please try again later or contact us.",
     quoteOnly: "{name} is sold on quotation only and must be removed from the cart.",
@@ -63,6 +65,7 @@ export const api = dict({
     verifyNotConfigured: "A verification code cannot be sent because email delivery has not been configured yet. Your request has been saved and our team will contact you.",
   },
   de: {
+    orderVerifyRequired: "Bitte bestätigen Sie vor dem Abschluss der Bestellung Ihre E-Mail-Adresse mit dem Bestätigungscode.", orderVerifyStale: "Ihre E-Mail-Bestätigung ist abgelaufen oder die Adresse wurde geändert. Bitte fordern Sie einen neuen Code an.",
     loginTooMany: "Zu viele Versuche. Bitte versuchen Sie es in 15 Minuten erneut.", loginNotConfigured: "Admin-Anmeldung ist nicht eingerichtet (SESSION_SECRET).", loginWrong: "E-Mail oder Passwort falsch.", notFound: "Eintrag nicht gefunden.",
     paymentUnavailable: "Die Zahlungsabwicklung ist noch nicht eingerichtet. Bitte versuchen Sie es später erneut oder kontaktieren Sie uns.",
     quoteOnly: "{name} wird nur auf Angebot verkauft und muss aus dem Warenkorb entfernt werden.",
@@ -152,6 +155,7 @@ export const status = dict({
 /** Müşteriye giden e-posta metinleri. Şirket içi bildirimler Türkçe kalır. */
 export const mail = dict({
   tr: {
+    orderCodeIntro: "Siparişinizi tamamlamak için e-posta adresinizi doğrulayın. Aşağıdaki kodu ödeme sayfasındaki alana girin:", summaryLabel: "Talebinizin özeti:",
     hello: "Merhaba {name},",
     footer: "Bu e-posta {site} üzerinden yaptığınız işlem nedeniyle gönderildi.",
     codeSubject: "E-posta doğrulama kodunuz",
@@ -183,6 +187,7 @@ export const mail = dict({
     orderStatusUpdated: "{number} numaralı siparişinizin durumu güncellendi: {label}",
   },
   en: {
+    orderCodeIntro: "To complete your order, verify your email address. Enter the code below on the checkout page:", summaryLabel: "Summary of your request:",
     hello: "Hello {name},",
     footer: "This email was sent because of an action you took on {site}.",
     codeSubject: "Your email verification code",
@@ -214,6 +219,7 @@ export const mail = dict({
     orderStatusUpdated: "The status of your order {number} has been updated: {label}",
   },
   de: {
+    orderCodeIntro: "Um Ihre Bestellung abzuschließen, bestätigen Sie Ihre E-Mail-Adresse. Geben Sie den folgenden Code auf der Kassenseite ein:", summaryLabel: "Zusammenfassung Ihrer Anfrage:",
     hello: "Hallo {name},",
     footer: "Diese E-Mail wurde aufgrund einer Aktion auf {site} gesendet.",
     codeSubject: "Ihr E-Mail-Bestätigungscode",

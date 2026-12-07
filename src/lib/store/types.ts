@@ -107,7 +107,13 @@ export interface EmailVerificationState {
  */
 export interface EmailVerificationRecord {
   id: string;
+  /** Neyi doğruluyor: proje talebi (varsayılan) veya sipariş öncesi e-posta */
+  purpose?: "project" | "order";
+  /** Proje doğrulamasında ilgili proje; sipariş doğrulamasında boş */
   projectId: string;
+  /** Sipariş doğrulaması bir siparişte kullanıldıysa (tek kullanım) */
+  usedAt?: string;
+  orderId?: string;
   /** E-posta adresinin HMAC özeti (gönderim sıklığı sınırı için; adresin kendisi değil) */
   emailHash: string;
   codeHash: string;
@@ -163,6 +169,8 @@ export interface OrderRecord {
   customerNote?: string;
   /** Müşterinin arayüz dili: müşteri e-postaları bu dilde gönderilir */
   locale?: Locale;
+  /** Ödeme öncesi e-posta doğrulaması (hesap değildir) */
+  emailVerification?: EmailVerificationState;
   notes: InternalNote[];
   history: HistoryEntry[];
 }

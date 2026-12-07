@@ -12,9 +12,21 @@ export interface AdminUpdateResult<T> {
   record: T;
   statusChanged: boolean;
   email: (MailResult & { to: string }) | null;
-  /** Durum değişti ama e-posta bilinçli olarak gönderilmedi (adres doğrulanmamış) */
-  emailSkipped?: "unverified";
+  /**
+   * Durum değişti ama e-posta bilinçli olarak gönderilmedi:
+   * unverified → adres doğrulanmamış · not_notified → bu durum için müşteriye e-posta kuralı yok
+   */
+  emailSkipped?: "unverified" | "not_notified";
 }
+
+/**
+ * Müşteriye durum e-postası giden geçişler (iş kuralı).
+ * Proje: yalnızca inceleme, teklif gönderildi, kabul ve kapanış. "Ek bilgi bekleniyor" ve
+ * "teklif hazırlanıyor" iç aşamalardır; ilk talep e-postası doğrulamadan sonra ayrıca gider.
+ * Sipariş: "sipariş alındı" e-postası sipariş anında gider; panelden yalnızca sonraki aşamalar.
+ */
+export const PROJECT_NOTIFY_STATUSES: ReadonlySet<ProjectRecord["status"]> = new Set(["reviewing", "quote_sent", "accepted", "closed"]);
+export const ORDER_NOTIFY_STATUSES: ReadonlySet<OrderRecord["status"]> = new Set(["preparing", "shipped", "delivered", "cancelled"]);
 
 const maskTo = (email: string) => { const [u, d] = email.split("@"); return d ? `${u.slice(0, 2)}•••@${d}` : "•••"; };
 
@@ -52,7 +64,8 @@ export async function updateProject(deps: ServiceDeps, actor: AdminActor, id: st
   let emailSkipped: AdminUpdateResult<ProjectRecord>["emailSkipped"];
   if (statusChanged) {
     const v = updated.emailVerification;
-    if (v && v.status !== "verified") emailSkipped = "unverified";
+    if (!PROJECT_NOTIFY_STATUSES.has(updated.status)) emailSkipped = "not_notified";
+    else if (v && v.status !== "verified") emailSkipped = "unverified";
     else {
       const res = await deliver(deps, projectStatusCustomer(updated, deps.siteUrl));
       email = { ...res, to: maskTo(updated.contact.email) };
@@ -79,11 +92,17 @@ export async function updateOrder(deps: ServiceDeps, actor: AdminActor, id: stri
   if (!updated) return null;
   await audit(deps.store, actor, "order.update", updated.number);
   let email: AdminUpdateResult<OrderRecord>["email"] = null;
+  let emailSkipped: AdminUpdateResult<OrderRecord>["emailSkipped"];
   if (statusChanged) {
-    const res = await deliver(deps, orderStatusCustomer(updated));
-    email = { ...res, to: maskTo(updated.customer.email) };
+    const v = updated.emailVerification;
+    if (!ORDER_NOTIFY_STATUSES.has(updated.status)) emailSkipped = "not_notified";
+    else if (v && v.status !== "verified") emailSkipped = "unverified";
+    else {
+      const res = await deliver(deps, orderStatusCustomer(updated));
+      email = { ...res, to: maskTo(updated.customer.email) };
+    }
   }
-  return { record: updated, statusChanged, email };
+  return { record: updated, statusChanged, email, emailSkipped };
 }
 
 const STOCK: StockStatus[] = ["in_stock", "low_stock", "on_order", "out_of_stock"];

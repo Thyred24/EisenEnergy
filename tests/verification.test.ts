@@ -197,3 +197,102 @@ test("yanıt ve e-posta dili ziyaretçinin dilidir", async () => {
   const bad = await confirmVerification(d, { verificationId: r.ok ? r.data.verification.id : "", code: "12" });
   assert.ok(!bad.ok && bad.error.includes("6-stellige"));
 });
+
+/* ── Sipariş öncesi doğrulama ve panel e-posta kuralları ── */
+import { createOrder } from "../src/lib/services/orders";
+import { startOrderVerification, confirmOrderVerification } from "../src/lib/services/orderVerification";
+import { updateOrder, updateProject } from "../src/lib/services/admin";
+import { productIndex, getProductById } from "../src/content/products";
+
+const buyable = productIndex.map((p) => getProductById(p.id, "tr")).find((p) => p && p.pricing.mode === "price" && p.stock !== "out_of_stock");
+const orderBody = (verificationId?: string, email = "alici@example.test") => ({
+  items: [{ productId: buyable?.id, qty: 1 }],
+  customer: { name: "Alıcı Kişi", email, phone: "+90 555 000 00 00" },
+  shippingAddress: { line: "Örnek Mah. Deneme Sok. 1", city: "İstanbul", country: "Türkiye" },
+  consents: { kvkk: true, distanceSales: true },
+  verificationId,
+});
+const lastOrderCode = (outbox: MailMessage[]) => [...outbox].reverse().find((x) => x.kind === "order.verification")?.text.match(/\n\n(\d{6})\n\n/)?.[1] ?? "";
+const actor = { email: "y@example.test", name: "Yönetici", role: "admin" as const };
+
+test("sipariş: doğrulama kodu olmadan oluşturulmaz; doğru kodla oluşur ve 'siparişiniz alındı' gider", async () => {
+  const { mailer, outbox } = fakeMailer();
+  const d = deps(mailer);
+  const blocked = await createOrder(d, orderBody());
+  assert.equal(!blocked.ok && blocked.status, 403);
+  assert.equal((await d.store.all("orders")).length, 0);
+  assert.ok(!outbox.some((m) => m.kind === "order.customer"));
+
+  const s = await startOrderVerification(d, { email: "alici@example.test", name: "Alıcı" });
+  assert.ok(s.ok && s.data.status === "pending" && s.data.id);
+  const id = s.ok ? (s.data.id as string) : "";
+  // Doğrulanmamış kimlikle de oluşturulamaz
+  assert.equal((await createOrder(d, orderBody(id))).ok, false);
+  const wrong = await confirmOrderVerification(d, { verificationId: id, code: lastOrderCode(outbox) === "000000" ? "111111" : "000000" });
+  assert.equal(wrong.ok, false);
+  const ok = await confirmOrderVerification(d, { verificationId: id, code: lastOrderCode(outbox) });
+  assert.ok(ok.ok);
+  // Başka adresle aynı doğrulama kullanılamaz
+  assert.equal((await createOrder(d, orderBody(id, "baska@example.test"))).ok, false);
+  const created = await createOrder(d, orderBody(id));
+  assert.ok(created.ok, !created.ok ? created.error : "");
+  const order = (await d.store.all("orders"))[0];
+  assert.equal(order.emailVerification?.status, "verified");
+  const mail = outbox.find((m) => m.kind === "order.customer");
+  assert.ok(mail && mail.text.includes(order.number));
+  // Tek kullanımlık: aynı doğrulamayla ikinci sipariş yok
+  assert.equal((await createOrder(d, orderBody(id))).ok, false);
+  assert.equal((await d.store.all("orders")).length, 1);
+  // Kod hiçbir kayıtta yok
+  assert.ok(!JSON.stringify(await d.store.all("verifications")).includes(lastOrderCode(outbox)));
+});
+
+test("sipariş: e-posta yapılandırılmamışsa doğrulama atlanır, onay e-postası gönderilmez", async () => {
+  const { mailer, outbox } = fakeMailer("not_configured");
+  const d = deps(mailer);
+  const s = await startOrderVerification(d, { email: "alici@example.test" });
+  assert.ok(s.ok && s.data.status === "not_configured");
+  const created = await createOrder(d, orderBody());
+  assert.ok(created.ok);
+  assert.equal((await d.store.all("orders"))[0].emailVerification?.status, "not_configured");
+  assert.ok(!outbox.some((m) => m.kind === "order.customer"));
+});
+
+test("panel: sipariş durum e-postası yalnızca hazırlanıyor/kargo/teslim/iptal geçişlerinde", async () => {
+  const { mailer, outbox } = fakeMailer();
+  const d = deps(mailer);
+  const s = await startOrderVerification(d, { email: "alici@example.test" });
+  const id = s.ok ? (s.data.id as string) : "";
+  await confirmOrderVerification(d, { verificationId: id, code: lastOrderCode(outbox) });
+  await createOrder(d, orderBody(id));
+  const o = (await d.store.all("orders"))[0];
+  for (const st of ["preparing", "shipped", "delivered", "cancelled"]) {
+    const r = await updateOrder(d, actor, o.id, { status: st });
+    assert.ok(r?.email && r.email.status === "sent", st);
+  }
+  const back = await updateOrder(d, actor, o.id, { status: "received" });
+  assert.equal(back?.email, null);
+  assert.equal(back?.emailSkipped, "not_notified");
+  assert.equal(outbox.filter((m) => m.kind === "order.status").length, 4);
+  // Not / ödeme değişikliği e-posta göndermez
+  const note = await updateOrder(d, actor, o.id, { note: "iç not", paymentStatus: "paid" });
+  assert.equal(note?.email, null);
+});
+
+test("panel: proje durum e-postası yalnızca inceleme/teklif gönderildi/kabul/kapatıldı", async () => {
+  const { mailer, outbox } = fakeMailer();
+  const d = deps(mailer);
+  const r = await submitProject(d, body("sub-0000000000000099"));
+  await confirmVerification(d, { verificationId: r.ok ? r.data.verification.id : "", code: lastCode(outbox) });
+  const p = (await d.store.all("projects"))[0];
+  const expect: Record<string, boolean> = { reviewing: true, awaiting_info: false, preparing_quote: false, quote_sent: true, accepted: true, closed: true };
+  for (const [st, should] of Object.entries(expect)) {
+    const u = await updateProject(d, actor, p.id, { status: st });
+    assert.equal(Boolean(u?.email), should, st);
+    if (!should) assert.equal(u?.emailSkipped, "not_notified");
+  }
+  assert.equal(outbox.filter((m) => m.kind === "project.status").length, 4);
+  // İlk talep e-postası: proje no + takip no + kısa özet
+  const first = outbox.find((m) => m.kind === "project.customer");
+  assert.ok(first && first.text.includes(p.number) && /EE-T-/.test(first.text) && first.text.includes("Talebinizin özeti"));
+});

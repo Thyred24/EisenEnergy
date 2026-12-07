@@ -103,6 +103,12 @@ Bilinen sınır: Hız sınırlayıcı bellek içidir ve her sunucu örneğinde a
 
 ## Bu sürümde yapılan değişiklikler
 
+### Sipariş öncesi e-posta doğrulaması ve durum e-postası kuralları
+- Ödeme formunda "Doğrulama kodu gönder" → 6 haneli kod → "Doğrula ve siparişi tamamla". Sipariş kaydı ve "siparişiniz alındı" e-postası yalnızca doğrulanmış adres için oluşur. Doğrulama 30 dk içinde ve tek sipariş için geçerlidir; adres değişirse yeni kod gerekir (`lib/services/orderVerification.ts`, `/api/orders/verify`, `/api/orders/verify/confirm`).
+- E-posta teslim yolu tanımlı değilse doğrulama adımı atlanır, sipariş "doğrulanamadı" olarak işaretlenir ve onay e-postası gönderilmez (arayüzde belirtilir).
+- Panel durum e-postaları (iş kuralı, `lib/services/admin.ts`): sipariş → hazırlanıyor / kargoya verildi / teslim edildi / iptal edildi; proje → incelemede / teklif gönderildi / kabul edildi / kapatıldı. Diğer geçişlerde panel "bu aşama için e-posta gönderilmez" der.
+- Proje onay e-postası artık talebin kısa özetini de içerir.
+
 ### Çok dilli site (Türkçe · English · Deutsch)
 - Türkçe öneksiz kalır (`/urunler`); İngilizce `/en/urunler`, Almanca `/de/urunler`. **Mevcut adresler ve iç bağlantılar değişmedi**; aynı Türkçe yol adları her dilde kullanılır. `/tr/...` adresleri kalıcı olarak öneksiz adrese yönlenir.
 - Yaklaşım: `src/i18n/` — ad alanı başına sözlük dosyaları (`dict/*.ts`, `dict({ tr, en, de })`). TypeScript her dilde aynı anahtarları zorunlu tutar; `tests/i18n.test.ts` anahtar ve `{yer tutucu}` uyumunu ayrıca denetler. Yeni metin = sözlüğe bir anahtar.

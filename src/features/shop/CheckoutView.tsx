@@ -1,6 +1,7 @@
 "use client";
 import { Link, useI18n, useLocaleRouter } from "@/i18n/client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { maskEmail } from "@/lib/format";
 import { useCart } from "./cart";
 import { OrderSummary } from "./CartPageView";
 import { PageHero } from "@/components/PageHero";
@@ -11,7 +12,9 @@ import { postJson } from "@/lib/client/api";
 type Addr = { line: string; district: string; city: string; postalCode: string; country: string };
 const emptyAddr: Addr = { line: "", district: "", city: "", postalCode: "", country: "" };
 
-export function CheckoutView({ payment, promoEnabled = false }: { payment: { mode: "test" | "live" | "unavailable"; label: string }; promoEnabled?: boolean }) {
+type OrderVerify = { id: string | null; status: "pending" | "send_failed" | "not_configured"; delivery?: "sent" | "test"; ttlMinutes: number; resendAfter: number; message?: string };
+
+export function CheckoutView({ payment, promoEnabled = false, verifyEmail = false }: { payment: { mode: "test" | "live" | "unavailable"; label: string }; promoEnabled?: boolean; verifyEmail?: boolean }) {
   const router = useLocaleRouter();
   const { m, fmt, locale, price: formatPrice } = useI18n();
   const s = m.shop;
@@ -49,6 +52,44 @@ export function CheckoutView({ payment, promoEnabled = false }: { payment: { mod
     return e;
   }
 
+  // ── Ödeme öncesi e-posta doğrulaması ──
+  const [ov, setOv] = useState<OrderVerify | null>(null);
+  const [ovEmail, setOvEmail] = useState("");
+  const [ovCode, setOvCode] = useState("");
+  const [ovErr, setOvErr] = useState("");
+  const [ovBusy, setOvBusy] = useState<"" | "sending" | "verifying">("");
+  const [ovWait, setOvWait] = useState(0);
+  const ovRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ovWait <= 0) return; const t = window.setTimeout(() => setOvWait((w) => w - 1), 1000); return () => window.clearTimeout(t); }, [ovWait]);
+  // Adres değişirse doğrulama sıfırlanır (kod başka adrese gitmiş olur)
+  useEffect(() => { if (ov && ovEmail && customer.email.trim().toLowerCase() !== ovEmail) { setOv(null); setOvCode(""); setOvErr(""); } }, [customer.email, ov, ovEmail]);
+
+  async function sendCode() {
+    setOvBusy("sending"); setOvErr("");
+    const email = customer.email.trim().toLowerCase();
+    const r = await postJson<OrderVerify>("/api/orders/verify", { email, name: customer.name, verificationId: ov?.id ?? undefined }, locale);
+    setOvBusy("");
+    if (r.ok && r.data) {
+      setOv(r.data); setOvEmail(email); setOvWait(r.data.resendAfter); setOvCode("");
+      if (r.data.status === "not_configured") { await placeOrder(undefined); return; }
+      if (r.data.status === "send_failed") setOvErr(r.data.message ?? s.orderFailed);
+      setTimeout(() => ovRef.current?.focus(), 50);
+      return;
+    }
+    setOvErr(r.error ?? s.orderFailed);
+    const sec = r.error?.match(/(\d+)\s*(saniye|seconds|Sekunden)/); if (sec) setOvWait(Number(sec[1]));
+  }
+
+  async function verifyAndOrder() {
+    const c = ovCode.replace(/\D/g, "");
+    if (c.length !== 6 || !ov?.id) { setOvErr(s.ovInvalid); ovRef.current?.focus(); return; }
+    setOvBusy("verifying"); setOvErr("");
+    const r = await postJson<{ verified: true }>("/api/orders/verify/confirm", { verificationId: ov.id, code: c }, locale);
+    setOvBusy("");
+    if (!r.ok) { setOvErr(r.error ?? s.orderFailed); setOvCode(""); ovRef.current?.focus(); return; }
+    await placeOrder(ov.id);
+  }
+
   async function submit(ev: FormEvent) {
     ev.preventDefault();
     const e = validate();
@@ -58,10 +99,19 @@ export function CheckoutView({ payment, promoEnabled = false }: { payment: { mod
       setMsg(f.checkFields); setState("error");
       return;
     }
+    setMsg(""); setState("idle");
+    if (verifyEmail) {
+      if (!ov || ov.status === "send_failed") { await sendCode(); return; }
+      if (ov.status === "pending") { await verifyAndOrder(); return; }
+    }
+    await placeOrder(undefined);
+  }
+
+  async function placeOrder(verificationId: string | undefined) {
     setState("loading"); setMsg("");
     const r = await postJson<{ number: string; email: string; paymentMode: string }>("/api/orders", {
       items: lines.map((l) => ({ productId: l.productId, qty: l.qty })),
-      customer, shippingAddress: shipping, billingSame, billingAddress: billingSame ? undefined : billing, customerNote: note, consents, website, promoCode: promoApplied?.code,
+      customer, shippingAddress: shipping, billingSame, billingAddress: billingSame ? undefined : billing, customerNote: note, consents, website, promoCode: promoApplied?.code, verificationId,
     }, locale);
     if (r.ok && r.data) {
       try { sessionStorage.setItem("ee_last_order", JSON.stringify(r.data)); } catch { /* yok say */ }
@@ -70,7 +120,30 @@ export function CheckoutView({ payment, promoEnabled = false }: { payment: { mod
       return;
     }
     setState("error"); setMsg(r.error ?? s.orderFailed); if (r.fieldErrors) setErrors(r.fieldErrors);
+    // Doğrulama geçersiz/eskimişse yeniden kod isteme durumuna dön
+    if (r.fieldErrors?.verification) { setOv(null); setOvCode(""); }
   }
+
+  const ovPanel = verifyEmail && ov && ov.status !== "not_configured" && (
+    <div className="order-verify stack-sm" role="group" aria-labelledby="ov-title">
+      <strong id="ov-title" style={{ color: "var(--text-strong)" }}><Icon name="mail" width={16} height={16} style={{ display: "inline", verticalAlign: "-3px" }} /> {s.ovTitle}</strong>
+      {ov.status === "pending" && <p className="muted" style={{ fontSize: ".85rem" }}>{fmt(s.ovSent, { email: maskEmail(ovEmail), min: ov.ttlMinutes })}</p>}
+      {ov.delivery === "test" && <p style={{ fontSize: ".8rem", color: "var(--amber)" }}>{s.ovTest}</p>}
+      {ov.status === "pending" && (
+        <div className="field">
+          <label htmlFor="ov-code">{s.ovCode}</label>
+          <input ref={ovRef} id="ov-code" className="input mono verify-input" style={{ maxWidth: "100%" }} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6}
+            value={ovCode} onChange={(e) => { setOvCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setOvErr(""); }} aria-invalid={!!ovErr || undefined} aria-describedby={ovErr ? "ov-err" : undefined} />
+        </div>
+      )}
+      {ovErr && <span id="ov-err" className="error" role="alert" style={{ color: "var(--red)", fontSize: ".82rem" }}>{ovErr}</span>}
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={sendCode} disabled={!!ovBusy || ovWait > 0}>{ovBusy === "sending" ? <><span className="spinner" /> {s.ovSending}</> : ovWait > 0 ? fmt(s.ovResendIn, { s: ovWait }) : s.ovResend}</button>
+        <button type="button" className="btn btn--quiet btn--sm" onClick={() => { setOv(null); setOvCode(""); document.getElementById("customer-email")?.focus(); }}>{s.ovChange}</button>
+      </div>
+      {ov.status === "pending" && <p className="muted" style={{ fontSize: ".78rem" }}>{s.ovNoMail}</p>}
+    </div>
+  );
 
   const addrFields = (prefix: "shipping" | "billing", v: Addr, set: (a: Addr) => void) => (
     <div className="form-grid">
@@ -171,8 +244,16 @@ export function CheckoutView({ payment, promoEnabled = false }: { payment: { mod
               <OrderSummary discount={promoApplied} promo={<PromoField enabled={promoEnabled} items={lines.map((l) => ({ productId: l.productId, qty: l.qty }))} applied={promoApplied} onApply={setPromoApplied} serverError={errors.promoCode} />} cta={
                 <>
                   {state === "error" && msg && <div className="notice notice--red" role="alert" style={{ marginBottom: 12 }}><Icon name="alert" /><span>{msg}</span></div>}
-                  <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={state === "loading" || payment.mode === "unavailable"}>
-                    {state === "loading" ? <><span className="spinner" /> {s.creating}</> : payment.mode === "test" ? <>{s.createTest}</> : <>{fmt(s.complete, { total: formatPrice(Math.max(0, subtotal - (promoApplied?.amount ?? 0))) })}</>}
+                  {ovPanel}
+                  {verifyEmail && !ov && <p className="muted" style={{ fontSize: ".8rem", marginBottom: 10 }}><Icon name="shield" width={14} height={14} style={{ display: "inline", verticalAlign: "-2px" }} /> {s.ovStep}</p>}
+                  {ov?.status === "not_configured" && <p style={{ fontSize: ".8rem", color: "var(--amber)", marginBottom: 10 }}>{s.ovNotConfigured}</p>}
+                  <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={state === "loading" || !!ovBusy || payment.mode === "unavailable" || (ov?.status === "pending" && ovCode.length !== 6)}>
+                    {state === "loading" ? <><span className="spinner" /> {s.creating}</>
+                      : ovBusy === "sending" ? <><span className="spinner" /> {s.ovSending}</>
+                      : ovBusy === "verifying" ? <><span className="spinner" /> {s.ovVerifying}</>
+                      : verifyEmail && (!ov || ov.status === "send_failed") ? <><Icon name="mail" /> {s.ovSendCode}</>
+                      : verifyEmail && ov?.status === "pending" ? <><Icon name="check" /> {s.ovVerifyOrder}</>
+                      : payment.mode === "test" ? <>{s.createTest}</> : <>{fmt(s.complete, { total: formatPrice(Math.max(0, subtotal - (promoApplied?.amount ?? 0))) })}</>}
                   </button>
                 </>
               } />

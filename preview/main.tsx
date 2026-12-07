@@ -18,6 +18,7 @@ import type { ServiceDeps, IntegrationStatus } from "../src/lib/services/deps";
 import { getCatalog } from "../src/lib/services/catalog";
 import { createOrder, trackOrder } from "../src/lib/services/orders";
 import { analyzeForCustomer, submitProject, trackProject, confirmVerification, resendVerification } from "../src/lib/services/projects";
+import { startOrderVerification, confirmOrderVerification } from "../src/lib/services/orderVerification";
 import { previewPromo } from "../src/lib/services/orders";
 import { ProjectTrackView } from "../src/features/builder/ProjectTrackView";
 import { submitContact } from "../src/lib/services/contact";
@@ -119,6 +120,8 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     if (path === "/api/projects/analyze") { const { issues, customer } = analyzeForCustomer(body.input, locale); return json({ issues, customer }); }
     if (path === "/api/projects/submit") return res(await submitProject(deps, body));
     if (path === "/api/projects/verify") return res(await confirmVerification(deps, body));
+    if (path === "/api/orders/verify") return res(await startOrderVerification(deps, body));
+    if (path === "/api/orders/verify/confirm") return res(await confirmOrderVerification(deps, body));
     if (path === "/api/projects/resend") return res(await resendVerification(deps, body));
     if (path === "/api/projects/track") { const r = await trackProject(store, body.code, locale); return r.ok ? json(r.data) : json({ error: r.error }, r.status); }
     if (path === "/api/promo") return res(await previewPromo(deps, body));
@@ -238,7 +241,7 @@ function App() {
       : path === "/urunler" ? <CatalogView key={search} products={published} initialCategory={q.get("kategori") ?? undefined} initialQuery={q.get("q") ?? undefined} />
       : prod ? <ProductDetailView key={prod.id} product={prod} related={published.filter((p) => p.id !== prod.id && p.category === prod.category).slice(0, 3)} />
       : path === "/sepet" ? <CartPageView />
-      : path === "/odeme" ? <CheckoutView payment={{ mode: "test", label: deps.payment.label }} />
+      : path === "/odeme" ? <CheckoutView payment={{ mode: "test", label: deps.payment.label }} verifyEmail />
       : path === "/siparis-tamamlandi" ? <OrderCompleteView number={q.get("no") ?? undefined} />
       : path === "/siparis-takip" ? <OrderTrackView />
       : path === "/proje-takip" ? <ProjectTrackView />
@@ -278,7 +281,7 @@ function PreviewBadge() {
   const [open, setOpen] = useState(() => { try { return sessionStorage.getItem("ee_badge") !== "0"; } catch { return true; } });
   const [, force] = useState(0);
   useEffect(() => { const f = () => force((n) => n + 1); outboxListeners.add(f); return () => { outboxListeners.delete(f); }; }, []);
-  const last = [...outbox].reverse().find((m) => m.kind === "project.verification");
+  const last = [...outbox].reverse().find((m) => m.kind === "project.verification" || m.kind === "order.verification");
   const code = last?.text.match(/\n\n(\d{6})\n\n/)?.[1];
   if (!open) return code ? <div style={{ position: "fixed", left: 16, bottom: 16, zIndex: 80, padding: "8px 12px", borderRadius: 12, background: "rgba(26,29,34,.95)", border: "1px solid rgba(226,179,95,.4)", fontSize: ".74rem", color: "#e4e7eb" }}>Test posta kutusu · kod: <strong className="mono">{code}</strong></div> : null;
   return (

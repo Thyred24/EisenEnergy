@@ -11,6 +11,10 @@ import type { IntegrationStatus } from "@/lib/services/deps";
 import { getCategories, stockLabel, type StockStatus } from "@/content/products";
 import { engineText } from "@/lib/sizing/text";
 
+/** Müşteriye e-posta giden durumlar (sunucudaki kuralla aynı: lib/services/admin.ts) */
+const PROJECT_NOTIFY = ["reviewing", "quote_sent", "accepted", "closed"] as const;
+const ORDER_NOTIFY = ["preparing", "shipped", "delivered", "cancelled"] as const;
+
 const STOCKS: StockStatus[] = ["in_stock", "low_stock", "on_order", "out_of_stock"];
 
 /** Panel ortak yardımcıları: durum etiketleri ve biçimlendirme arayüz dilinde */
@@ -178,13 +182,14 @@ export function ProjectsView({ projects }: { projects: ProjectRecord[] }) {
   );
 }
 
-interface SaveResponse { ok: boolean; statusChanged?: boolean; emailSkipped?: "unverified"; email?: { status: "sent" | "not_configured" | "failed" | "test"; error?: string; to: string } | null }
+interface SaveResponse { ok: boolean; statusChanged?: boolean; emailSkipped?: "unverified" | "not_notified"; notifyList?: string; email?: { status: "sent" | "not_configured" | "failed" | "test"; error?: string; to: string } | null }
 
 /** Kaydetme sonrası durum: kayıt her zaman saklanır; e-posta sonucu ayrıca ve açıkça gösterilir */
-function SaveFeedback({ res }: { res: SaveResponse | null }) {
+function SaveFeedback({ res, notifyList }: { res: SaveResponse | null; notifyList: string }) {
   const { a, fmt } = useAdmin();
   if (!res) return null;
   if (!res.statusChanged) return <div className="notice notice--plain" role="status"><Icon name="check" /><span>{a.fbNoChange}</span></div>;
+  if (res.emailSkipped === "not_notified") return <div className="notice notice--plain" role="status"><Icon name="check" /><span>{fmt(a.fbNotNotified, { list: notifyList })}</span></div>;
   if (res.emailSkipped === "unverified") return <div className="notice notice--amber" role="status"><Icon name="info" /><span>{a.fbUnverified}</span></div>;
   const e = res.email;
   if (!e) return null;
@@ -313,12 +318,12 @@ export function ProjectDetailView({ project: p, actor }: { project: ProjectRecor
             <div className="field">
               <label htmlFor="p-status">{a.status}</label>
               <select id="p-status" className="select" value={status} onChange={(e) => setStatus(e.target.value as ProjectRecord["status"])} aria-describedby="p-status-public">{projectStatuses.map((s) => <option key={s.value} value={s.value}>{pLabel(s.value)}</option>)}</select>
-              <span className="hint" id="p-status-public">{a.publicSees} <strong>{m.status.publicStage[status].label}</strong>{status !== p.status ? (p.emailVerification && p.emailVerification.status !== "verified" ? a.willNotEmail : a.willEmail) : ""}{!p.trackingHash ? a.noTracking : ""}</span>
+              <span className="hint" id="p-status-public">{a.projectEmailRule} {a.publicSees} <strong>{m.status.publicStage[status].label}</strong>{status !== p.status && (PROJECT_NOTIFY as readonly string[]).includes(status) ? (p.emailVerification && p.emailVerification.status !== "verified" ? a.willNotEmail : a.willEmail) : ""}{!p.trackingHash ? a.noTracking : ""}</span>
             </div>
             <div className="field"><label htmlFor="p-assignee">{a.assignee}</label><input id="p-assignee" className="input" value={assignee} placeholder={actor} onChange={(e) => setAssignee(e.target.value)} /></div>
             <div className="field"><label htmlFor="p-note">{a.internalNote}</label><textarea id="p-note" className="textarea" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={a.notePh} /></div>
             {state === "error" && <div className="notice notice--red"><Icon name="alert" /><span>{err}</span></div>}
-            <SaveFeedback res={feedback} />
+            <SaveFeedback res={feedback} notifyList={PROJECT_NOTIFY.map((x) => pLabel(x)).join(", ")} />
             <button className="btn btn--primary" disabled={state === "saving"}>{state === "saving" ? <><span className="spinner" /> {a.saving}</> : state === "saved" ? <><Icon name="check" /> {a.saved}</> : a.save}</button>
           </form>
           <section className="panel stack">
@@ -449,7 +454,7 @@ export function OrderDetailView({ order: o }: { order: OrderRecord }) {
             <div className="field"><label htmlFor="o-note">{a.internalNote}</label><textarea id="o-note" className="textarea" rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></div>
             <p className="hint" style={{ fontSize: ".8rem", color: "var(--text-mute)" }}>{a.orderEmailHint}</p>
             {state === "error" && <div className="notice notice--red"><Icon name="alert" /><span>{err}</span></div>}
-            <SaveFeedback res={feedback} />
+            <SaveFeedback res={feedback} notifyList={ORDER_NOTIFY.map((x) => oLabel(x)).join(", ")} />
             <button className="btn btn--primary" disabled={state === "saving"}>{state === "saving" ? <><span className="spinner" /> {a.saving}</> : state === "saved" ? <><Icon name="check" /> {a.saved}</> : a.save}</button>
           </form>
           {o.notes.length > 0 && <section className="panel stack"><h2>{a.notes}</h2>{o.notes.slice().reverse().map((n) => <div key={n.id} className="note-item"><small>{n.author} · {formatDate(n.at, true)}</small>{n.text}</div>)}</section>}

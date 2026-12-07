@@ -15,7 +15,19 @@ Bu rehber, sitenin e-posta göndermesini ve proje talebindeki e-posta adresinin 
 | İçerik | Proje numarası, takip numarası, aşama bilgisi | 6 haneli kod, 10 dakika geçerli, tek kullanımlık |
 | Hesap oluşturur mu? | Hayır | **Hayır.** Sitede müşteri hesabı, giriş veya profil yoktur. Kod yalnızca o talepteki adresi doğrular. |
 
-**Akış:** Ziyaretçi teklif formunu gönderir → talep hemen kaydedilir → adresine 6 haneli kod gider → kodu girer → adres "doğrulandı" olur → takip numarası ekranda ve onay e-postasında verilir → şirkete kısa bildirim gider.
+**Sitede e-postanın kullanıldığı yerler:**
+
+| Olay | Kime | Ne zaman |
+|---|---|---|
+| Sipariş doğrulama kodu | Alıcı | Ödeme formunda "Doğrulama kodu gönder" düğmesine basınca. Kod doğrulanmadan sipariş oluşmaz. |
+| "Siparişiniz alındı" + sipariş numarası + ürün listesi | Alıcı | Kod doğru girilip sipariş oluşunca |
+| Sipariş durum güncellemesi | Alıcı | Panelde durum **Hazırlanıyor, Kargoya verildi, Teslim edildi** veya **İptal edildi** yapılınca |
+| Proje doğrulama kodu | Talep sahibi | Teklif formu gönderilince |
+| Proje özeti + proje numarası + takip numarası | Talep sahibi | Kod doğru girilince |
+| Proje durum güncellemesi | Talep sahibi | Panelde durum yalnızca **İncelemede, Teklif gönderildi, Kabul edildi** veya **Kapatıldı** yapılınca ("Ek bilgi bekleniyor" ve "Teklif hazırlanıyor" iç aşamalardır, e-posta gitmez) |
+| Yeni sipariş / yeni proje bildirimi | Şirket ekibi (`NOTIFY_*`) | Sipariş oluşunca / proje e-postası doğrulanınca |
+
+Panelde not veya ödeme durumu değiştirmek e-posta göndermez. Doğrulanmamış adreslere durum e-postası gönderilmez.
 
 Şirkete giden bildirim bilinçli olarak kısadır: proje numarası, iletişim bilgisi, kullanım alanı, doğrulama durumu ve yönetim paneli bağlantısı. **Mühendislik raporu ve iç notlar hiçbir e-postaya konmaz**; yalnızca yetkili girişle panelde görülür.
 
